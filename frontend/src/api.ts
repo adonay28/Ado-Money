@@ -1,0 +1,140 @@
+export type MovementType = "EXPENSE" | "INCOME";
+export type MovementCurrency = "COP" | "USD";
+
+export interface HealthResponse {
+  application: string;
+  status: string;
+}
+
+export interface CreateMovementRequest {
+  type: MovementType;
+  date: string;
+  description: string;
+  originalAmount: string;
+  currency: MovementCurrency;
+  exchangeRateCopPerUsd?: string;
+}
+
+export interface MovementResponse {
+  id: number;
+  type: MovementType;
+  date: string;
+  description: string;
+  originalAmount: number;
+  currency: MovementCurrency;
+  exchangeRateCopPerUsd: number | null;
+  amountCop: number;
+}
+
+export interface PeriodResponse {
+  id: number;
+  startDate: string;
+  endDate: string;
+}
+
+export interface CreatePeriodRequest {
+  startDate: string;
+}
+
+export interface PlanResponse {
+  periodId: number;
+  startDate: string;
+  endDate: string;
+  incomeCop: number;
+  expensesCop: number;
+  balanceCop: number;
+  movements: MovementResponse[];
+}
+
+interface ApiErrorBody {
+  message?: string;
+  details?: string[];
+}
+
+async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
+  const response = await fetch(path, options);
+
+  if (!response.ok) {
+    let message = `La API respondió ${response.status}`;
+
+    try {
+      const body = (await response.json()) as ApiErrorBody;
+      if (body.message) message = body.message;
+      if (body.details?.length) message += `: ${body.details.join("; ")}`;
+    } catch {
+      // La API no devolvió un cuerpo JSON interpretable.
+    }
+
+    throw new Error(message);
+  }
+
+  if (response.status === 204) return undefined as T;
+
+  return (await response.json()) as T;
+}
+
+export function fetchHealth(signal?: AbortSignal): Promise<HealthResponse> {
+  return request<HealthResponse>("/api/health", { signal });
+}
+
+export function fetchMovements(signal?: AbortSignal): Promise<MovementResponse[]> {
+  return request<MovementResponse[]>("/api/movements", { signal });
+}
+
+export function createMovement(
+  movement: CreateMovementRequest,
+  signal?: AbortSignal,
+): Promise<MovementResponse> {
+  return request<MovementResponse>("/api/movements", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(movement),
+    signal,
+  });
+}
+
+export function updateMovement(
+  id: number,
+  movement: CreateMovementRequest,
+  signal?: AbortSignal,
+): Promise<MovementResponse> {
+  return request<MovementResponse>(`/api/movements/${id}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(movement),
+    signal,
+  });
+}
+
+export function deleteMovement(id: number, signal?: AbortSignal): Promise<void> {
+  return request<void>(`/api/movements/${id}`, { method: "DELETE", signal });
+}
+
+export function fetchPeriods(signal?: AbortSignal): Promise<PeriodResponse[]> {
+  return request<PeriodResponse[]>("/api/periods", { signal });
+}
+
+export async function fetchInitialPeriod(signal?: AbortSignal): Promise<PeriodResponse | null> {
+  const response = await fetch("/api/periods/initial", { signal });
+
+  if (response.status === 204) return null;
+  if (!response.ok) throw new Error(`La API respondió ${response.status}`);
+
+  return (await response.json()) as PeriodResponse;
+}
+
+export function createPeriod(
+  period: CreatePeriodRequest,
+  signal?: AbortSignal,
+): Promise<PeriodResponse> {
+  return request<PeriodResponse>("/api/periods", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(period),
+    signal,
+  });
+}
+
+export function fetchPlan(periodId: number, signal?: AbortSignal): Promise<PlanResponse> {
+  return request<PlanResponse>(`/api/plan?periodId=${periodId}`, { signal });
+}

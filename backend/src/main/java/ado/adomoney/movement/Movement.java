@@ -1,0 +1,114 @@
+package ado.adomoney.movement;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+
+@Entity
+@Table(name = "movements")
+public class Movement {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "type", nullable = false, length = 20)
+    private MovementType type;
+
+    @Column(name = "date", nullable = false)
+    private LocalDate date;
+
+    @Column(name = "description", nullable = false, length = 255)
+    private String description;
+
+    @Column(name = "original_amount", nullable = false, precision = 38, scale = 18)
+    private BigDecimal originalAmount;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "currency", nullable = false, length = 10)
+    private MovementCurrency currency;
+
+    @Column(name = "exchange_rate_cop_per_usd", precision = 38, scale = 18)
+    private BigDecimal exchangeRateCopPerUsd;
+
+    @Column(name = "amount_cop", nullable = false, precision = 38, scale = 2)
+    private BigDecimal amountCop;
+
+    protected Movement() {
+    }
+
+    public Movement(
+            MovementType type,
+            LocalDate date,
+            String description,
+            BigDecimal originalAmount,
+            MovementCurrency currency,
+            BigDecimal exchangeRateCopPerUsd,
+            BigDecimal amountCop) {
+        this.type = type;
+        this.date = date;
+        this.description = description;
+        this.originalAmount = originalAmount;
+        this.currency = currency;
+        this.exchangeRateCopPerUsd = exchangeRateCopPerUsd;
+        this.amountCop = amountCop;
+    }
+
+    public Long getId() {
+        return id;
+    }
+
+    public MovementType getType() {
+        return type;
+    }
+
+    public LocalDate getDate() {
+        return date;
+    }
+
+    public String getDescription() {
+        return description;
+    }
+
+    public BigDecimal getOriginalAmount() {
+        return originalAmount;
+    }
+
+    public MovementCurrency getCurrency() {
+        return currency;
+    }
+
+    public BigDecimal getExchangeRateCopPerUsd() {
+        return exchangeRateCopPerUsd;
+    }
+
+    public BigDecimal getAmountCop() {
+        return amountCop;
+    }
+
+    public void update(
+            MovementType type,
+            LocalDate date,
+            String description,
+            BigDecimal originalAmount,
+            MovementCurrency currency,
+            BigDecimal exchangeRateCopPerUsd,
+            BigDecimal amountCop) {
+        this.type = type;
+        this.date = date;
+        this.description = description;
+        this.originalAmount = originalAmount;
+        this.currency = currency;
+        this.exchangeRateCopPerUsd = exchangeRateCopPerUsd;
+        this.amountCop = amountCop;
+    }
+}

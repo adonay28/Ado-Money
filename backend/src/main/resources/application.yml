@@ -1,0 +1,21 @@
+server:
+  port: ${ADO_MONEY_PORT:8080}
+
+spring:
+  application:
+    name: ado-money
+  datasource:
+    url: jdbc:sqlite:${ADO_MONEY_DB:./data/ado-money.db}
+    driver-class-name: org.sqlite.JDBC
+  jpa:
+    database-platform: org.hibernate.community.dialect.SQLiteDialect
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+  web:
+    error:
+      include-message: always
+
+logging:
+  level:
+    root: info

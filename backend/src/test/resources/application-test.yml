@@ -1,0 +1,8 @@
+spring:
+  datasource:
+    url: "jdbc:sqlite::memory:"
+    hikari:
+      maximum-pool-size: 1
+  jpa:
+    hibernate:
+      ddl-auto: create-drop

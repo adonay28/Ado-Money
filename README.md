@@ -1,0 +1,213 @@
+# Ado-Money
+
+App personal para registrar gastos e ingresos y crear planificaciones quincenales manuales. El código vive fuera de la bóveda de Obsidian y utiliza su propia persistencia local.
+
+## Estado actual
+
+Scaffold inicial creado y verificado el 2026-11-25, ampliado el mismo día con el registro de movimientos:
+
+- Backend Spring Boot configurado con SQLite.
+- Frontend React con pantalla de estado del backend.
+- Endpoint `GET /api/health`.
+- Script de desarrollo y pruebas básicas.
+- Registro de gastos e ingresos en COP y USD con tasa capturada por movimiento.
+- Equivalente en COP guardado con 2 decimales y redondeo `HALF_UP`.
+- Creación manual de quincenas de 14 días y selección de la vigente o la más cercana.
+- Vista de planificación con ingresos, gastos y saldo en COP.
+- Menú superior horizontal de quincenas y popups separados para agregar ingresos y gastos.
+- Edición y eliminación de movimientos desde la tabla de la quincena.
+
+Todavía no se implementaron gastos fijos ni la vista financiera completa con filtros y reportes.
+
+## Requisitos confirmados
+
+| Tema | Decisión |
+| --- | --- |
+| Backend | Spring Boot 4.2 + Java 21 |
+| Frontend | React 19 + Vite + TypeScript |
+| Persistencia | SQLite local |
+| Moneda principal | COP |
+| Moneda adicional | USD |
+| Conversión | Tasa **COP por USD** ingresada al registrar cada movimiento en USD, ya sea gasto o ingreso |
+| Equivalente COP | Calculado con 2 decimales y redondeo `HALF_UP`; importe y tasa originales se conservan |
+| Totales | Expresados en COP usando el equivalente guardado del movimiento |
+| Planificación | Periodos de 14 días creados manualmente |
+| Vista inicial | Muestra la quincena vigente o la más cercana; si no existe, permite crearla |
+| Selector | Menú superior horizontal para consultar cualquier quincena creada |
+| Primer periodo | 2026-11-27 |
+| Inicio de periodo | Normalmente viernes |
+| Gastos fijos | Configurables en la app, incluida su frecuencia |
+| Ingresos | Registro manual desde la app |
+
+La app no consulta tipos de cambio externos ni crea periodos futuros automáticamente.
+
+## Reglas de negocio
+
+1. Cada movimiento conserva su importe y moneda originales: COP o USD.
+2. Para USD, la tasa se captura al crear el movimiento.
+3. El equivalente en COP se calcula como `monto_usd × tasa_cop_por_usd` y se guarda con 2 decimales mediante redondeo `HALF_UP`; para COP equivale al importe original con ese mismo escalado.
+4. Los totales y las planificaciones se expresan en COP.
+5. El primer periodo abarca 14 días desde el 2026-11-27.
+6. Cada planificación posterior debe ser creada manualmente por el usuario y asociada a la siguiente quincena.
+7. Los gastos periódicos o fijos se configuran una vez y se utilizan según la frecuencia definida en la app.
+8. La v1 se centra en ingresos manuales; no se asumen ingresos recurrentes hasta confirmarlos.
+
+## Arquitectura
+
+```text
+Ado-Money/
+├── backend/                         # Spring Boot
+│   └── src/main/java/ado/adomoney/
+│       ├── AdoMoneyApplication.java
+│       ├── health/                  # estado del servicio
+│       ├── web/                     # CORS y configuración web
+│       ├── movement/                # gastos, ingresos y conversión
+│       ├── period/                  # creación manual de quincenas
+│       ├── fixedexpense/            # gastos fijos y frecuencia
+│       └── persistence/             # configuración SQLite
+├── frontend/                        # React + Vite + TypeScript
+│   └── src/
+│       ├── api.ts
+│       ├── App.tsx
+│       ├── movements/
+│       ├── periods/
+│       └── fixedExpenses/
+├── dev.sh                           # arranca backend y frontend
+├── README.md
+├── AGENTS.md                        # reglas para agentes y Graphify
+└── AI_HANDOFF.md                    # plan detallado de implementación
+```
+
+Las carpetas `movement`, `movements`, `period` y `periods` ya están implementadas; la consulta de planes vive en `backend/src/main/java/ado/adomoney/plan`. `fixedexpense` y `fixedExpenses` siguen siendo arquitectura objetivo pendiente.
+
+## Modelo de datos previsto
+
+```text
+Movement
+  id
+  type: EXPENSE | INCOME
+  date
+  description
+  originalAmount
+  currency: COP | USD
+  exchangeRateCopPerUsd  # requerido solo para USD
+  amountCop
+  periodId
+
+FixedExpense
+  id
+  description
+  referenceAmount
+  currency: COP | USD
+  frequency
+  nextDate
+  active
+
+Period
+  id
+  startDate
+  endDate             # 14 días
+```
+
+`Movement` y `Period` ya están implementados; `FixedExpense` sigue siendo propuesta. `Movement` aún no guarda `periodId`: la asociación con la quincena se resuelve por rango de fechas. La precisión y el redondeo de `amountCop` ya están definidos: 2 decimales con `HALF_UP`. La tasa aplicable a gastos fijos en USD sigue pendiente.
+
+## API
+
+### Implementada
+
+- `GET /api/health` → estado del backend.
+- `POST /api/movements` — registra un gasto o ingreso en COP o USD y guarda su equivalente en COP con 2 decimales.
+- `GET /api/movements` → lista todos los movimientos registrados.
+- `PUT /api/movements/{id}` — edita un movimiento y recalcula su equivalente en COP.
+- `DELETE /api/movements/{id}` — elimina un movimiento; responde `204`.
+- `GET /api/periods` → lista quincenas creadas manualmente.
+- `GET /api/periods/initial` → quincena vigente o más cercana; `204` si no hay ninguna.
+- `POST /api/periods` — crea manualmente una quincena de 14 días desde una fecha de inicio.
+- `GET /api/plan?periodId=...` — devuelve ingresos, gastos, saldo y movimientos de esa quincena en COP.
+
+### Prevista
+
+- `GET /api/periods/{id}` — consulta una quincena por id.
+- `GET /api/movements?periodId=...` — filtra movimientos por quincena.
+- `GET/POST /api/fixed-expenses` — consulta y configura gastos fijos.
+- `PATCH /api/fixed-expenses/{id}` — edita o desactiva un gasto fijo.
+
+## Desarrollo local
+
+Requisitos: JDK 21+, Maven y Node.js.
+
+```bash
+cd ~/Documents/Ado-Money
+./dev.sh
+```
+
+- Frontend: http://localhost:5173
+- Backend: http://localhost:8080
+- Salud: http://localhost:8080/api/health
+
+`dev.sh` crea `backend/data/`, recompila el backend, instala dependencias del frontend si faltan y arranca ambos procesos. Se detiene con `Ctrl+C`.
+
+Variables opcionales:
+
+- `ADO_MONEY_PORT`: puerto del backend.
+- `ADO_MONEY_DB`: ruta del archivo SQLite.
+- `JAVA_HOME`: ruta del JDK.
+
+## Verificación
+
+```bash
+cd backend
+mvn test
+
+cd ../frontend
+npm install
+npm run build
+npm run lint
+```
+
+Resultado verificado el 2026-11-25:
+
+- 24 tests de backend en verde, incluidos conversión, validación, creación, edición, eliminación, periodos y planes.
+- Build del frontend correcto.
+- Lint correcto.
+- Arranque local con SQLite correcto.
+- `GET /api/health`, `/api/movements`, `/api/periods` y `/api/plan` responden correctamente.
+
+Los tests usan SQLite en memoria y no deben tocar la base de datos real del usuario.
+
+## Hoja de ruta
+
+1. **Movimientos y conversión — completado:** altas de gastos e ingresos, validación, tasa capturada por movimiento y cálculo COP/USD con 2 decimales.
+2. **Periodos manuales — completado:** creación explícita de quincenas de 14 días, control de duplicados y selección de la vigente o más cercana.
+3. **Gastos fijos:** alta, edición, frecuencia y aplicación a planificaciones.
+4. **Frontend financiero — parcial:** menú horizontal de quincenas, vista quincenal en COP y popups para ingresos y gastos; faltan reportes y filtros adicionales.
+5. **Robustecimiento:** precisión, redondeo, respaldos, migraciones y criterios de finalización.
+
+El detalle por hitos y criterios de aceptación está en [AI_HANDOFF.md](AI_HANDOFF.md).
+
+## Documentación para agentes
+
+- [AGENTS.md](AGENTS.md): reglas del proyecto y flujo de trabajo con Graphify.
+- [AI_HANDOFF.md](AI_HANDOFF.md): contexto, decisiones, arquitectura, API, pruebas y plan de implementación.
+- Graphify debe usarse como mapa del código antes de responder preguntas de arquitectura o relaciones entre componentes.
+- `graphify-out/` se genera localmente y está ignorado por Git.
+
+Comandos principales:
+
+```bash
+/graphify .                 # construcción completa
+/graphify . --update        # actualización incremental
+graphify query "¿Cómo se registra un movimiento?"
+```
+
+## Pendiente de confirmar
+
+- Tasa aplicable a gastos fijos en USD.
+- Si la v1 necesita ingresos recurrentes.
+- Criterios verificables para dar el proyecto por terminado.
+
+## Fuente de decisiones en la bóveda
+
+`/Users/adonay/Documents/Obsidian/Adonay/02_Proyectos/Finanzas_Personales/Maquina/00_Alcance_Tecnico.md`
+
+La app no debe leer ni escribir notas de Obsidian como base de datos financiera.

@@ -1,0 +1,19 @@
+# Build del backend
+backend/target/
+
+# Persistencia local
+backend/data/
+
+# Dependencias y build del frontend
+frontend/node_modules/
+frontend/dist/
+
+# Grafo local de Graphify
+graphify-out/
+
+# Sistema y editores
+.DS_Store
+*.log
+.idea/
+.vscode/
+*.iml

@@ -1,0 +1,264 @@
+# AI Handoff — Ado-Money
+
+> Documento de traspaso para otra IA. Léelo entero antes de modificar el proyecto.
+
+## 1. Misión
+
+Construir una app personal para registrar gastos e ingresos y crear planificaciones quincenales manuales. El stack y las reglas de negocio ya fueron decididos por el usuario. Esta fase contiene únicamente el scaffold inicial; no se deben dar por implementadas las funcionalidades financieras.
+
+## 2. Ubicaciones y fuente de verdad
+
+- Repositorio: `/Users/adonay/Documents/Ado-Money`
+- Bóveda: `/Users/adonay/Documents/Obsidian/Adonay`
+- Nota de alcance: `02_Proyectos/Finanzas_Personales/Maquina/00_Alcance_Tecnico.md`
+- Seguimiento: `02_Proyectos/Finanzas_Personales/Maquina/Seguimiento_Finanzas_Personales.md`
+
+El código vive fuera de la bóveda. La app no debe leer ni escribir notas de Obsidian como base de datos financiera.
+
+## 3. Decisiones cerradas
+
+| Tema | Decisión |
+| --- | --- |
+| Stack | Spring Boot + React (Vite + TypeScript), Java 21 |
+| Persistencia | SQLite local |
+| Moneda principal | COP |
+| Moneda adicional | USD |
+| Conversión | Tasa **COP por USD** capturada al registrar cada movimiento en USD |
+| Totales | Expresados en COP usando el equivalente guardado del movimiento |
+| Planificación | Periodos de 14 días; cada planificación se crea manualmente |
+| Primer periodo | 2026-11-27 |
+| Inicio de periodo | Normalmente viernes |
+| Gastos fijos | Se configuran en la app, incluida su frecuencia |
+| Ingresos | Registro manual desde la app |
+
+No consultar tasas de cambio externas. No crear periodos futuros automáticamente.
+
+## 4. Decisiones todavía abiertas
+
+No inventes respuestas para estos puntos; pregúntalas o deja configuración/propuestas claramente marcadas.
+
+1. ~~Precisión decimal de la tasa y redondeo del equivalente en COP.~~ **Resuelto el 2026-11-25:** `amountCop` se guarda con 2 decimales y redondeo `HALF_UP`. El importe original y la tasa capturada se conservan sin forzar escala a 2.
+2. Tasa que se usa cuando un gasto fijo en USD todavía no es un movimiento concreto.
+3. Si la v1 necesita ingresos recurrentes o solo manuales.
+4. Criterios verificables para considerar terminado el proyecto.
+
+Valores temporales del scaffold que no son decisiones de negocio:
+
+- Backend en `:8080` y frontend en `:5173`.
+- `ddl-auto=update` para desarrollo; evaluar migraciones antes de robustecer la app.
+- Sin autenticación para uso local.
+
+## 5. Estado actual del scaffold
+
+### Backend
+
+- `AdoMoneyApplication`.
+- Configuración de SQLite y perfil de test con SQLite en memoria.
+- `GET /api/health`.
+- CORS para el frontend local, incluidos los puertos 5173 y 5174.
+- Test de contexto y endpoint de salud.
+- Entidad `Movement`, repositorio, DTOs, servicio de conversión y servicio de movimientos.
+- `POST/GET /api/movements`, `PUT /api/movements/{id}` y `DELETE /api/movements/{id}`.
+- Entidad `Period`, repositorio, DTOs y servicio de creación manual de quincenas de 14 días.
+- `GET/POST /api/periods` y `GET /api/periods/initial`.
+- `GET /api/plan?periodId=...` con ingresos, gastos y saldo en COP.
+- Manejo de errores de validación con respuestas 400 y de quincena inexistente con 404.
+
+### Frontend
+
+- React + Vite + TypeScript.
+- Proxy `/api` hacia `http://localhost:8080`.
+- Cliente HTTP con salud, movimientos, periodos y planes.
+- Pantalla de estado del backend.
+- Menú superior horizontal de quincenas, con opción de crear la primera manualmente.
+- Vista de la quincena vigente o más cercana con ingresos, gastos y saldo en COP.
+- Botones separados para agregar ingresos y gastos; cada uno abre un popup con el formulario.
+- Formulario con selector COP/USD y tasa condicional para USD, reutilizado para crear y editar.
+- Lista de movimientos de la quincena con acciones de editar y eliminar; la eliminación pide confirmación.
+- La pantalla initial se centra en la planificación; se retiraron las tarjetas informativas del pie.
+
+## 6. Arquitectura objetivo
+
+```text
+backend/src/main/java/ado/adomoney/
+├── AdoMoneyApplication.java
+├── health/
+├── web/
+├── movement/       # gastos, ingresos y conversión
+├── period/         # creación manual de quincenas
+├── fixedexpense/   # gastos fijos y frecuencia
+└── persistence/    # configuración SQLite
+
+frontend/src/
+├── api.ts
+├── App.tsx
+├── movements/
+├── periods/
+└── fixedExpenses/
+```
+
+Mantener controladores delgados. La lógica de conversión, fechas y recurrencia debe vivir en servicios testeables.
+
+## 7. Modelo de datos propuesto
+
+No lo implementes como una decisión cerrada si requiere resolver alguna duda abierta.
+
+```text
+Movement
+  id
+  type: EXPENSE | INCOME
+  date
+  description
+  originalAmount
+  currency: COP | USD
+  exchangeRateCopPerUsd  # requerido solo para USD
+  amountCop
+  periodId
+
+FixedExpense
+  id
+  description
+  referenceAmount
+  currency: COP | USD
+  frequency
+  nextDate
+  active
+
+Period
+  id
+  startDate
+  endDate             # 14 días
+```
+
+Reglas importantes:
+
+- Conservar importe y moneda originales.
+- Para USD: `amountCop = originalAmount × exchangeRateCopPerUsd`.
+- No sobrescribir el importe original con la conversión.
+- Un periodo solo existe después de que el usuario lo crea manualmente.
+
+## 8. API sugerida
+
+- `POST /api/movements`
+- `GET /api/movements?periodId=...`
+- `POST /api/periods`
+- `GET /api/periods/{id}`
+- `GET/POST /api/fixed-expenses`
+- `PATCH /api/fixed-expenses/{id}`
+- `GET /api/plan?periodId=...`
+
+Validaciones mínimas:
+
+- Importe mayor que cero.
+- Moneda en `COP` o `USD`.
+- Tasa obligatoria y mayor que cero para USD.
+- Fecha obligatoria.
+- No permitir crear un periodo duplicado para las mismas fechas.
+- No crear periodos automáticamente al consultar la API.
+
+## 9. Plan por hitos
+
+### Hito 0 — Scaffold inicial
+
+- [x] Repositorio externo creado.
+- [x] Spring Boot + React + TypeScript.
+- [x] SQLite configurado.
+- [x] Endpoint de salud y test.
+- [x] Frontend de estado y build.
+- [x] Verificar tests y build después de instalar dependencias.
+
+Verificación del 2026-11-25: `mvn test` con 2 tests en verde, `npm run build` y `npm run lint` correctos, y `GET /api/health` respondiendo `200` con SQLite local.
+
+### Hito 1 — Movimientos y conversión — completado el 2026-11-25
+
+- [x] Implementar `Movement`, enums de tipo y moneda, y repositorio.
+- [x] Implementar DTOs de entrada/salida y validación; la tasa es obligatoria para USD tanto en gastos como en ingresos.
+- [x] Implementar cálculo del equivalente en COP sin consultar servicios externos: `amountCop` con escala 2 y `HALF_UP`.
+- [x] Exponer creación, consulta, edición y eliminación de movimientos en `POST/GET /api/movements`, `PUT /api/movements/{id}` y `DELETE /api/movements/{id}`.
+- [x] Añadir pruebas para COP, USD, redondeo, tasa inválida, importe inválido y listado.
+- [x] Conectar un formulario mínimo y una lista de movimientos en el frontend.
+
+Criterio de aceptación: se pueden registrar gastos e ingresos en COP y USD, y el equivalente en COP queda guardado con 2 decimales.
+
+Nota: el campo `periodId` se pospone al Hito 2; por ahora los movimientos se listan sin filtro de periodo.
+
+### Hito 2 — Periodos manuales — completado el 2026-11-25
+
+- [x] Implementar `Period`, repositorio, DTOs y servicio que calcula 14 días inclusive desde la fecha de inicio.
+- [x] Permitir crear manualmente quincenas desde el menú superior; si no existe ninguna, la pantalla invita a crear la primera.
+- [x] Validar fecha de inicio duplicada.
+- [x] Mostrar la quincena vigente o la más cercana al abrir la app.
+- [x] Asociar movimientos a la quincena por rango de fechas al consultar `/api/plan`.
+- [x] Añadir pruebas de creación, duplicados, selección inicial y plan por periodo.
+
+Criterio de aceptación: no existe ningún job ni endpoint que cree periodos sin una acción explícita del usuario.
+
+Notas de implementación: el alta pide solo `startDate` y calcula `endDate = startDate + 13 días`. La selección inicial elige la quincena vigente; si no hay una vigente, elige la más cercana por fecha y prioriza la futura en caso de empate. La asociación movements↔period se resuelve por rango de fechas; aún no se guarda `periodId` en `Movement`.
+
+### Hito 3 — Gastos fijos
+
+1. Implementar alta, edición, desactivación y frecuencia configurable.
+2. Definir cómo se reflejan en una planificación.
+3. Resolver la tasa de gastos fijos en USD antes de convertir automáticamente.
+4. Añadir pruebas de frecuencia y casos de moneda.
+
+Criterio de aceptación: el usuario configura un gasto fijo y su frecuencia desde la app.
+
+### Hito 4 — Frontend financiero
+
+1. Formulario de movimiento con selector COP/USD y tasa condicional.
+2. Vista de la quincena con ingresos, gastos y saldo en COP.
+3. Acción explícita para crear la siguiente planificación.
+4. Formulario de gastos fijos.
+5. Estados de carga, errores y validación.
+
+### Hito 5 — Robustecimiento
+
+1. Confirmar precisión y redondeo.
+2. Añadir respaldo de SQLite y estrategia de migraciones.
+3. Probar flujos completos.
+4. Documentar instalación y recuperación de datos.
+5. Confirmar criterio de finalización con el usuario.
+
+## 10. Estrategia de pruebas
+
+Backend:
+
+- Tests unitarios de conversión COP/USD, escala 2, `HALF_UP` y tasas inválidas; los tests de cálculo de periodos se añadirán en el Hito 2.
+- Tests de validación, edición y eliminación de movimientos, incluidos importe inválido, tasa USD obligatoria e ids inexistentes.
+- Tests de creación manual de periodos, duplicados, selección inicial y plan por rango de fechas.
+- Test de contexto con SQLite en memoria.
+- No usar la base de datos real del usuario en los tests.
+
+Frontend:
+
+- Build de TypeScript y Vite en cada cambio.
+- Probar manualmente los formularios y los errores de API.
+- Añadir pruebas de componentes cuando exista lógica financiera relevante.
+
+Comandos:
+
+```bash
+cd backend
+mvn test
+
+cd ../frontend
+npm install
+npm run build
+```
+
+## 11. Guardrails
+
+- No leer ni escribir la bóveda desde la app.
+- No consultar tipos de cambio automáticamente.
+- No crear periodos futuros sin acción manual.
+- No convertir un gasto fijo en USD hasta definir qué tasa usar.
+- No asumir ingresos recurrentes.
+- No almacenar secretos en el repositorio.
+- No marcar tareas de la bóveda como completadas si la funcionalidad todavía no existe.
+
+## 12. Próxima acción recomendada
+
+Los hitos 1 y 2 quedaron completados y verificados el 2026-11-25 con 24 pruebas de backend, build y lint del frontend, y arranque real con `/api/health`, `/api/movements`, `/api/periods` y `/api/plan` respondiendo correctamente.
+
+Siguiente hito sugerido: Hito 3, gastos fijos con frecuencia configurable. Requiere definir previamente qué tasa se usa para un gasto fijo en USD. Iniciarlo solo cuando el usuario lo pida. Después, actualizar `Seguimiento_Finanzas_Personales.md` y `98_Logs_IA/log_actividad.md` en la bóveda desde fuera de la app.
