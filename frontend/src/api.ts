@@ -8,22 +8,24 @@ export interface HealthResponse {
 
 export interface CreateMovementRequest {
   type: MovementType;
-  date: string;
+  date?: string;
   description: string;
   originalAmount: string;
   currency: MovementCurrency;
   exchangeRateCopPerUsd?: string;
+  periodId?: number;
 }
 
 export interface MovementResponse {
   id: number;
   type: MovementType;
-  date: string;
+  date: string | null;
   description: string;
   originalAmount: number;
   currency: MovementCurrency;
   exchangeRateCopPerUsd: number | null;
   amountCop: number;
+  periodId: number | null;
 }
 
 export interface PeriodResponse {

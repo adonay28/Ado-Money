@@ -1,5 +1,7 @@
 package ado.adomoney.movement;
 
+import ado.adomoney.period.PeriodRepository;
+import ado.adomoney.plan.PeriodNotFoundException;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -11,23 +13,22 @@ import java.util.List;
 public class MovementService {
 
     private final MovementRepository repository;
+    private final PeriodRepository periodRepository;
     private final MovementConversionService conversionService;
 
-    public MovementService(MovementRepository repository, MovementConversionService conversionService) {
+    public MovementService(
+            MovementRepository repository,
+            PeriodRepository periodRepository,
+            MovementConversionService conversionService) {
         this.repository = repository;
+        this.periodRepository = periodRepository;
         this.conversionService = conversionService;
     }
 
     @Transactional
     public MovementResponse create(CreateMovementRequest request) {
-        BigDecimal amountCop = conversionService.toCop(
-                request.originalAmount(),
-                request.currency(),
-                request.exchangeRateCopPerUsd());
-
-        BigDecimal storedRate = request.currency() == MovementCurrency.USD
-                ? request.exchangeRateCopPerUsd()
-                : null;
+        validatePeriod(request.periodId());
+        BigDecimal amountCop = convert(request);
 
         Movement movement = new Movement(
                 request.type(),
@@ -35,8 +36,9 @@ public class MovementService {
                 request.description().trim(),
                 request.originalAmount(),
                 request.currency(),
-                storedRate,
-                amountCop);
+                storedRate(request),
+                amountCop,
+                request.periodId());
 
         return toResponse(repository.saveAndFlush(movement));
     }
@@ -45,15 +47,7 @@ public class MovementService {
     public MovementResponse update(Long id, CreateMovementRequest request) {
         Movement movement = repository.findById(id)
                 .orElseThrow(() -> new MovementNotFoundException(id));
-
-        BigDecimal amountCop = conversionService.toCop(
-                request.originalAmount(),
-                request.currency(),
-                request.exchangeRateCopPerUsd());
-
-        BigDecimal storedRate = request.currency() == MovementCurrency.USD
-                ? request.exchangeRateCopPerUsd()
-                : null;
+        validatePeriod(request.periodId());
 
         movement.update(
                 request.type(),
@@ -61,8 +55,9 @@ public class MovementService {
                 request.description().trim(),
                 request.originalAmount(),
                 request.currency(),
-                storedRate,
-                amountCop);
+                storedRate(request),
+                convert(request),
+                request.periodId());
 
         return toResponse(repository.saveAndFlush(movement));
     }
@@ -77,10 +72,28 @@ public class MovementService {
 
     @Transactional(readOnly = true)
     public List<MovementResponse> list() {
-        Sort sort = Sort.by(Sort.Direction.ASC, "date").and(Sort.by(Sort.Direction.ASC, "id"));
-        return repository.findAll(sort).stream()
+        return repository.findAll(Sort.by(Sort.Direction.ASC, "id")).stream()
                 .map(this::toResponse)
                 .toList();
+    }
+
+    private void validatePeriod(Long periodId) {
+        if (periodId != null && !periodRepository.existsById(periodId)) {
+            throw new PeriodNotFoundException(periodId);
+        }
+    }
+
+    private BigDecimal convert(CreateMovementRequest request) {
+        return conversionService.toCop(
+                request.originalAmount(),
+                request.currency(),
+                request.exchangeRateCopPerUsd());
+    }
+
+    private BigDecimal storedRate(CreateMovementRequest request) {
+        return request.currency() == MovementCurrency.USD
+                ? request.exchangeRateCopPerUsd()
+                : null;
     }
 
     private MovementResponse toResponse(Movement movement) {
@@ -92,6 +105,7 @@ public class MovementService {
                 movement.getOriginalAmount(),
                 movement.getCurrency(),
                 movement.getExchangeRateCopPerUsd(),
-                movement.getAmountCop());
+                movement.getAmountCop(),
+                movement.getPeriodId());
     }
 }

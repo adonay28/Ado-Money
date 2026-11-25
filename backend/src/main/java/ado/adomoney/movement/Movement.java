@@ -24,7 +24,7 @@ public class Movement {
     @Column(name = "type", nullable = false, length = 20)
     private MovementType type;
 
-    @Column(name = "date", nullable = false)
+    @Column(name = "date")
     private LocalDate date;
 
     @Column(name = "description", nullable = false, length = 255)
@@ -43,6 +43,9 @@ public class Movement {
     @Column(name = "amount_cop", nullable = false, precision = 38, scale = 2)
     private BigDecimal amountCop;
 
+    @Column(name = "period_id")
+    private Long periodId;
+
     protected Movement() {
     }
 
@@ -53,7 +56,8 @@ public class Movement {
             BigDecimal originalAmount,
             MovementCurrency currency,
             BigDecimal exchangeRateCopPerUsd,
-            BigDecimal amountCop) {
+            BigDecimal amountCop,
+            Long periodId) {
         this.type = type;
         this.date = date;
         this.description = description;
@@ -61,6 +65,7 @@ public class Movement {
         this.currency = currency;
         this.exchangeRateCopPerUsd = exchangeRateCopPerUsd;
         this.amountCop = amountCop;
+        this.periodId = periodId;
     }
 
     public Long getId() {
@@ -95,6 +100,10 @@ public class Movement {
         return amountCop;
     }
 
+    public Long getPeriodId() {
+        return periodId;
+    }
+
     public void update(
             MovementType type,
             LocalDate date,
@@ -102,7 +111,8 @@ public class Movement {
             BigDecimal originalAmount,
             MovementCurrency currency,
             BigDecimal exchangeRateCopPerUsd,
-            BigDecimal amountCop) {
+            BigDecimal amountCop,
+            Long periodId) {
         this.type = type;
         this.date = date;
         this.description = description;
@@ -110,5 +120,6 @@ public class Movement {
         this.currency = currency;
         this.exchangeRateCopPerUsd = exchangeRateCopPerUsd;
         this.amountCop = amountCop;
+        this.periodId = periodId;
     }
 }

@@ -29,8 +29,7 @@ public class PlanService {
         Period period = periodRepository.findById(periodId)
                 .orElseThrow(() -> new PeriodNotFoundException(periodId));
 
-        List<Movement> movements = movementRepository
-                .findByDateBetweenOrderByDateAscIdAsc(period.getStartDate(), period.getEndDate());
+        List<Movement> movements = movementRepository.findByPeriodIdOrderByIdAsc(period.getId());
 
         BigDecimal income = sum(movements, MovementType.INCOME);
         BigDecimal expenses = sum(movements, MovementType.EXPENSE);
@@ -63,6 +62,7 @@ public class PlanService {
                 movement.getOriginalAmount(),
                 movement.getCurrency(),
                 movement.getExchangeRateCopPerUsd(),
-                movement.getAmountCop());
+                movement.getAmountCop(),
+                movement.getPeriodId());
     }
 }

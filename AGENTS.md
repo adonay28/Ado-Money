@@ -37,9 +37,27 @@ Si una decisión no está definida, no la inventes. Déjala documentada como pen
 
 ## 3. Graphify es el mapa del código
 
-Graphify debe usarse para preguntas sobre arquitectura, dependencias, flujo de datos o relaciones entre componentes.
+Graphify debe usarse como **mapa estructural rápido** para evitar búsquedas ciegas y la lectura de múltiples archivos completos. No sustituye la lectura puntual cuando la ubicación ya es conocida.
 
-### Antes de responder una pregunta sobre el código
+### Cuándo consultar el grafo primero
+
+- **Exploración inicial:** necesitas ubicar módulos, servicios, controladores, clases o notas relacionadas con un dominio o concepto.
+- **Análisis de impacto y dependencias:** vas a modificar, renombrar o eliminar una función, interfaz, endpoint, evento o nota y necesitas saber quién lo invoca o referencia.
+- **Trazabilidad de flujo:** quieres seguir una cadena de llamadas o relaciones entre componentes sin abrir cinco a diez archivos a ciegas.
+
+### Cuándo no usar Graphify
+
+- **Ruta y símbolo conocidos:** ya conoces el archivo exacto y el método, sección o línea que debes leer o editar.
+- **Cambios locales o triviales:** ajustes puntuales, typos, configuración simple o ediciones dentro de un único archivo ya cargado en contexto.
+- **Fallo o grafo desactualizado:** si el grafo no devuelve resultados claros o sospechas que está desfasado tras cambios recientes, pasa a búsqueda directa de archivos/texto y reindexa al terminar si aplica.
+
+### Reglas de eficiencia al consultar
+
+- Pide solo los nodos, relaciones o firmas necesarios para responder; evita pedir subgrafos amplios si bastan los vecinos directos.
+- Una vez que el grafo identifique los uno a tres archivos relevantes, abre únicamente esos fragmentos o archivos en lugar de explorar ramas laterales no solicitadas.
+- No repitas consultas idénticas a Graphify en el mismo turno si ya obtuviste los nodos y dependencias.
+
+### Antes de responder una pregunta sobre el código (cuando aplique)
 
 1. Comprueba si existe `graphify-out/graph.json`.
 2. Si existe, consulta el grafo antes de reconstruirlo:
@@ -71,15 +89,14 @@ Graphify genera:
 
 Estos archivos son locales y están ignorados por Git.
 
-### Después de cambiar código
+### Actualización del grafo
 
-Si los cambios afectan estructura, dependencias o flujos, actualiza el grafo incrementalmente:
+No actualices Graphify automáticamente después de cada cambio. Hazlo **solo cuando el usuario lo pida explícitamente**.
 
-```bash
-/graphify . --update
-```
+Cuando el usuario solicite la actualización:
 
-Usa una construcción completa solo después de refactorizaciones grandes, eliminaciones masivas o cambios en la estructura de carpetas.
+- Para cambios incrementales, usa `/graphify . --update`.
+- Si el grafo quedó desfasado, podó nodos o hubo refactorizaciones grandes, eliminaciones masivas o cambios de carpetas, usa `/graphify .` para una construcción completa.
 
 ### Reglas de honestidad de Graphify
 
@@ -98,16 +115,16 @@ Implementado:
 - `GET /api/health`.
 - `POST/GET /api/movements`, `PUT /api/movements/{id}` y `DELETE /api/movements/{id}` con DTOs, validación y conversión.
 - Equivalente en COP con 2 decimales y redondeo `HALF_UP`; importe y tasa originales conservados.
+- `Movement.periodId` guarda la quincena; la fecha del movimiento es opcional y el plan filtra por quincena.
 - Creación manual de periodos de 14 días y selección de la quincena vigente o más cercana.
 - `GET/POST /api/periods`, `GET /api/periods/initial` y `GET /api/plan?periodId=...`.
-- Frontend con menú horizontal de quincenas, vista de planificación, popups para ingresos y gastos, y acciones de editar y eliminar movimientos.
+- Frontend con menú horizontal de quincenas, vista de planificación, popups para ingresos y gastos, edición, eliminación y traslado de movimientos entre quincenas.
 - Tests de contexto, salud, conversión, validación, movimientos, periodos y planes.
 
 No implementado todavía:
 
 - Gastos fijos.
 - Vistas financieras completas con reportes y filtros adicionales.
-- Almacenamiento de `periodId` en `Movement`; por ahora la asociación es por rango de fechas.
 
 El siguiente hito es la configuración de gastos fijos, siguiendo `AI_HANDOFF.md`.
 
@@ -154,8 +171,8 @@ Reglas:
 4. Añade o actualiza pruebas.
 5. Ejecuta tests, build y lint.
 6. Actualiza `AI_HANDOFF.md` si cambian decisiones o el plan.
-7. Actualiza Graphify si cambió la estructura del código.
-8. No hagas commits ni cambies Git salvo que el usuario lo pida.
+7. Actualiza Graphify solo si el usuario lo pide explícitamente.
+8. Haz un commit después de cada cambio funcional verificado. No hagas push ni cambies remotes sin petición.
 
 ## 8. Decisiones pendientes
 

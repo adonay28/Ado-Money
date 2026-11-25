@@ -9,6 +9,7 @@ import {
 } from "./api";
 import PeriodTabs from "./periods/PeriodTabs";
 import PlanView from "./periods/PlanView";
+import Toast from "./Toast";
 
 export default function App() {
   const [status, setStatus] = useState("Conectando con el backend…");
@@ -17,6 +18,13 @@ export default function App() {
   const [plan, setPlan] = useState<PlanResponse | null>(null);
   const [loadingPlan, setLoadingPlan] = useState(false);
   const [planError, setPlanError] = useState("");
+  const [toast, setToast] = useState("");
+
+  useEffect(() => {
+    if (!toast) return;
+    const timer = window.setTimeout(() => setToast(""), 3500);
+    return () => window.clearTimeout(timer);
+  }, [toast]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -81,40 +89,47 @@ export default function App() {
     if (selectedPeriodId !== null) loadPlan(selectedPeriodId);
   }
 
+  const statusTone = status.includes("ok")
+    ? "ok"
+    : status.includes("no disponible")
+      ? "error"
+      : "pending";
+
   return (
     <main className="shell">
       <header>
         <p className="eyebrow">Finanzas personales</p>
         <h1>Ado-Money</h1>
-        <p className="subtitle">Planificación quincenal en COP con soporte para USD.</p>
       </header>
 
-      <section className="status-card" aria-live="polite">
-        <span className="status-dot" aria-hidden="true" />
-        <div>
-          <p className="label">Estado del backend</p>
-          <p className="status-text">{status}</p>
-        </div>
-      </section>
+      <div
+        className="status-indicator"
+        title="Estado del backend"
+        data-tooltip="Estado del backend"
+        aria-live="polite"
+      >
+        <span className={`status-dot ${statusTone}`} aria-hidden="true" />
+        <span className="sr-only">{status}</span>
+      </div>
 
       <PeriodTabs
         periods={periods}
         selectedId={selectedPeriodId}
         onSelect={setSelectedPeriodId}
         onCreated={handlePeriodCreated}
+        onNotify={setToast}
       />
 
       <PlanView
+        periods={periods}
         plan={plan}
         loading={loadingPlan}
         error={planError}
         onMovementCreated={handleMovementCreated}
+        onNotify={setToast}
       />
 
-      <footer>
-        <p>Spring Boot + React + SQLite</p>
-        <p>Primer periodo previsto: 2026-11-27</p>
-      </footer>
+      {toast && <Toast message={toast} onClose={() => setToast("")} />}
     </main>
   );
 }

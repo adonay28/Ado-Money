@@ -1,15 +1,17 @@
 import { useEffect } from "react";
-import type { MovementResponse, MovementType } from "../api";
+import type { MovementResponse, MovementType, PeriodResponse } from "../api";
 import MovementForm from "./MovementForm";
 
 interface MovementDialogProps {
   type: MovementType;
   movement?: MovementResponse;
+  periods: PeriodResponse[];
+  periodId?: number;
   onClose: () => void;
   onCreated: (movement: MovementResponse) => void;
 }
 
-export default function MovementDialog({ type, movement, onClose, onCreated }: MovementDialogProps) {
+export default function MovementDialog({ type, movement, periods, periodId, onClose, onCreated }: MovementDialogProps) {
   useEffect(() => {
     function handleKey(event: KeyboardEvent): void {
       if (event.key === "Escape") onClose();
@@ -47,6 +49,8 @@ export default function MovementDialog({ type, movement, onClose, onCreated }: M
         <MovementForm
           initialType={type}
           initialMovement={movement}
+          periods={periods}
+          periodId={periodId}
           onCancel={onClose}
           onCreated={(movement) => {
             onCreated(movement);

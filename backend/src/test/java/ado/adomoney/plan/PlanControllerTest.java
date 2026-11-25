@@ -49,16 +49,18 @@ class PlanControllerTest {
         LocalDate today = LocalDate.now();
         Period period = periodRepository.saveAndFlush(
                 new Period(today.minusDays(2), today.minusDays(2).plusDays(13)));
+        Period otherPeriod = periodRepository.saveAndFlush(
+                new Period(today.plusDays(20), today.plusDays(33)));
 
         movementRepository.saveAndFlush(new Movement(
-                MovementType.INCOME, today, "Pago", new BigDecimal("100.005"),
-                MovementCurrency.COP, null, new BigDecimal("100.01")));
+                MovementType.INCOME, null, "Pago", new BigDecimal("100.005"),
+                MovementCurrency.COP, null, new BigDecimal("100.01"), period.getId()));
         movementRepository.saveAndFlush(new Movement(
-                MovementType.EXPENSE, today.plusDays(1), "Compra", new BigDecimal("40.01"),
-                MovementCurrency.COP, null, new BigDecimal("40.01")));
+                MovementType.EXPENSE, null, "Compra", new BigDecimal("40.01"),
+                MovementCurrency.COP, null, new BigDecimal("40.01"), period.getId()));
         movementRepository.saveAndFlush(new Movement(
-                MovementType.EXPENSE, today.plusDays(20), "Fuera de periodo", new BigDecimal("999.99"),
-                MovementCurrency.COP, null, new BigDecimal("999.99")));
+                MovementType.EXPENSE, null, "Otra quincena", new BigDecimal("999.99"),
+                MovementCurrency.COP, null, new BigDecimal("999.99"), otherPeriod.getId()));
 
         mockMvc.perform(get("/api/plan").param("periodId", period.getId().toString()))
                 .andExpect(status().isOk())

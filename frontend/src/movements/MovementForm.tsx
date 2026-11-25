@@ -6,12 +6,17 @@ import {
   type MovementCurrency,
   type MovementResponse,
   type MovementType,
+  type PeriodResponse,
 } from "../api";
+import { parseAmountInput } from "../format";
+import { formatPeriodRange } from "../periods/periodFormat";
 
 interface MovementFormProps {
   onCreated: (movement: MovementResponse) => void;
   initialType?: MovementType;
   initialMovement?: MovementResponse;
+  periods: PeriodResponse[];
+  periodId?: number;
   onCancel?: () => void;
 }
 
@@ -22,31 +27,30 @@ interface FormState {
   amount: string;
   currency: MovementCurrency;
   rate: string;
+  periodId: string;
 }
 
-function today(): string {
-  return new Date().toISOString().slice(0, 10);
-}
-
-function initialState(type: MovementType, movement?: MovementResponse): FormState {
+function initialState(type: MovementType, movement?: MovementResponse, periodId?: number): FormState {
   if (movement) {
     return {
       type: movement.type,
-      date: movement.date,
+      date: movement.date ?? "",
       description: movement.description,
       amount: String(movement.originalAmount),
       currency: movement.currency,
       rate: movement.exchangeRateCopPerUsd === null ? "" : String(movement.exchangeRateCopPerUsd),
+      periodId: String(movement.periodId ?? periodId ?? ""),
     };
   }
 
   return {
     type,
-    date: today(),
+    date: "",
     description: "",
     amount: "",
     currency: "COP",
     rate: "",
+    periodId: String(periodId ?? ""),
   };
 }
 
@@ -54,9 +58,11 @@ export default function MovementForm({
   onCreated,
   initialType = "EXPENSE",
   initialMovement,
+  periods,
+  periodId,
   onCancel,
 }: MovementFormProps) {
-  const [form, setForm] = useState<FormState>(() => initialState(initialType, initialMovement));
+  const [form, setForm] = useState<FormState>(() => initialState(initialType, initialMovement, periodId));
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
@@ -71,11 +77,12 @@ export default function MovementForm({
 
     const payload: CreateMovementRequest = {
       type: form.type,
-      date: form.date,
+      ...(form.date ? { date: form.date } : {}),
       description: form.description.trim(),
-      originalAmount: form.amount,
+      originalAmount: parseAmountInput(form.amount),
       currency: form.currency,
-      ...(form.currency === "USD" ? { exchangeRateCopPerUsd: form.rate } : {}),
+      ...(form.currency === "USD" ? { exchangeRateCopPerUsd: parseAmountInput(form.rate) } : {}),
+      periodId: form.periodId ? Number(form.periodId) : undefined,
     };
 
     const save = initialMovement
@@ -109,14 +116,14 @@ export default function MovementForm({
         </div>
 
         <div className="field">
-          <label htmlFor="movement-date">Fecha</label>
+          <label htmlFor="movement-date">Fecha (opcional)</label>
           <input
             id="movement-date"
             type="date"
-            required
             value={form.date}
             onChange={(event) => update("date", event.target.value)}
           />
+          <p className="field-hint">Si la dejas vacía, quedará asociado a esta quincena.</p>
         </div>
 
         <div className="field field-full">
@@ -136,14 +143,14 @@ export default function MovementForm({
           <label htmlFor="movement-amount">Importe original</label>
           <input
             id="movement-amount"
-            type="number"
-            step="any"
-            min="0"
+            type="text"
+            inputMode="decimal"
             required
             placeholder="0"
             value={form.amount}
             onChange={(event) => update("amount", event.target.value)}
           />
+          <p className="field-hint">Miles con punto y decimales con coma. También puedes escribir solo números.</p>
         </div>
 
         <div className="field">
@@ -158,16 +165,32 @@ export default function MovementForm({
           </select>
         </div>
 
+        <div className="field">
+          <label htmlFor="movement-period">Quincena</label>
+          <select
+            id="movement-period"
+            value={form.periodId}
+            onChange={(event) => update("periodId", event.target.value)}
+          >
+            <option value="">Sin quincena</option>
+            {periods.map((period) => (
+              <option key={period.id} value={period.id}>
+                {formatPeriodRange(period.startDate, period.endDate)}
+              </option>
+            ))}
+          </select>
+          <p className="field-hint">Cámbiala para trasladar el movimiento.</p>
+        </div>
+
         {form.currency === "USD" && (
           <div className="field field-full">
             <label htmlFor="movement-rate">Tasa COP por USD</label>
             <input
               id="movement-rate"
-              type="number"
-              step="any"
-              min="0"
+              type="text"
+              inputMode="decimal"
               required
-              placeholder="Ej. 4000.55"
+              placeholder="Ej. 4.000,55"
               value={form.rate}
               onChange={(event) => update("rate", event.target.value)}
             />

@@ -7,9 +7,10 @@ interface PeriodTabsProps {
   selectedId: number | null;
   onSelect: (periodId: number) => void;
   onCreated: (period: PeriodResponse) => void;
+  onNotify: (message: string) => void;
 }
 
-export default function PeriodTabs({ periods, selectedId, onSelect, onCreated }: PeriodTabsProps) {
+export default function PeriodTabs({ periods, selectedId, onSelect, onCreated, onNotify }: PeriodTabsProps) {
   const [creating, setCreating] = useState(false);
   const [startDate, setStartDate] = useState("2026-11-27");
   const [error, setError] = useState("");
@@ -23,6 +24,7 @@ export default function PeriodTabs({ periods, selectedId, onSelect, onCreated }:
     createPeriod({ startDate })
       .then((period) => {
         onCreated(period);
+        onNotify("Quincena creada correctamente");
         setCreating(false);
       })
       .catch((cause: unknown) => {

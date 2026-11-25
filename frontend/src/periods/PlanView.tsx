@@ -1,23 +1,23 @@
 import { useState } from "react";
-import { deleteMovement, type MovementResponse, type MovementType, type PlanResponse } from "../api";
+import {
+  deleteMovement,
+  type MovementResponse,
+  type MovementType,
+  type PeriodResponse,
+  type PlanResponse,
+} from "../api";
 import MovementDialog from "../movements/MovementDialog";
 import MovementList from "../movements/MovementList";
+import { formatCop } from "../format";
 import { formatPeriodRange } from "./periodFormat";
 
 interface PlanViewProps {
+  periods: PeriodResponse[];
   plan: PlanResponse | null;
   loading: boolean;
   error: string;
   onMovementCreated: () => void;
-}
-
-const copFormatter = new Intl.NumberFormat("es-CO", {
-  minimumFractionDigits: 2,
-  maximumFractionDigits: 2,
-});
-
-function formatCop(value: number): string {
-  return copFormatter.format(value);
+  onNotify: (message: string) => void;
 }
 
 interface DialogState {
@@ -25,7 +25,7 @@ interface DialogState {
   movement?: MovementResponse;
 }
 
-export default function PlanView({ plan, loading, error, onMovementCreated }: PlanViewProps) {
+export default function PlanView({ periods, plan, loading, error, onMovementCreated, onNotify }: PlanViewProps) {
   const [dialog, setDialog] = useState<DialogState | null>(null);
   const [actionError, setActionError] = useState("");
 
@@ -34,7 +34,10 @@ export default function PlanView({ plan, loading, error, onMovementCreated }: Pl
 
     setActionError("");
     deleteMovement(movement.id)
-      .then(onMovementCreated)
+      .then(() => {
+        onMovementCreated();
+        onNotify("Movimiento eliminado correctamente");
+      })
       .catch((cause: unknown) => {
         setActionError(cause instanceof Error ? cause.message : "No se pudo eliminar el movimiento");
       });
@@ -99,8 +102,19 @@ export default function PlanView({ plan, loading, error, onMovementCreated }: Pl
         <MovementDialog
           type={dialog.type}
           movement={dialog.movement}
+          periods={periods}
+          periodId={plan.periodId}
           onClose={() => setDialog(null)}
-          onCreated={onMovementCreated}
+          onCreated={(movement) => {
+            onMovementCreated();
+            onNotify(
+              dialog.movement
+                ? "Movimiento actualizado correctamente"
+                : movement.type === "INCOME"
+                  ? "Ingreso guardado correctamente"
+                  : "Gasto guardado correctamente",
+            );
+          }}
         />
       )}
     </section>

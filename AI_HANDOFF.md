@@ -74,8 +74,10 @@ Valores temporales del scaffold que no son decisiones de negocio:
 - Vista de la quincena vigente o más cercana con ingresos, gastos y saldo en COP.
 - Botones separados para agregar ingresos y gastos; cada uno abre un popup con el formulario.
 - Formulario con selector COP/USD y tasa condicional para USD, reutilizado para crear y editar.
+- Selector de quincena en el popup para trasladar un movimiento entre planificaciones.
 - Lista de movimientos de la quincena con acciones de editar y eliminar; la eliminación pide confirmación.
 - La pantalla initial se centra en la planificación; se retiraron las tarjetas informativas del pie.
+- Notificación breve de éxito al crear o editar movimientos, eliminar movimientos y crear quincenas.
 
 ## 6. Arquitectura objetivo
 
@@ -180,7 +182,7 @@ Verificación del 2026-11-25: `mvn test` con 2 tests en verde, `npm run build` y
 
 Criterio de aceptación: se pueden registrar gastos e ingresos en COP y USD, y el equivalente en COP queda guardado con 2 decimales.
 
-Nota: el campo `periodId` se pospone al Hito 2; por ahora los movimientos se listan sin filtro de periodo.
+Nota: `periodId` ya se guarda en cada movimiento y la fecha es opcional. El alta desde la vista de una quincena asocia el movimiento a esa quincena; el plan consulta por `periodId`, no por rango de fechas.
 
 ### Hito 2 — Periodos manuales — completado el 2026-11-25
 
@@ -193,7 +195,7 @@ Nota: el campo `periodId` se pospone al Hito 2; por ahora los movimientos se lis
 
 Criterio de aceptación: no existe ningún job ni endpoint que cree periodos sin una acción explícita del usuario.
 
-Notas de implementación: el alta pide solo `startDate` y calcula `endDate = startDate + 13 días`. La selección inicial elige la quincena vigente; si no hay una vigente, elige la más cercana por fecha y prioriza la futura en caso de empate. La asociación movements↔period se resuelve por rango de fechas; aún no se guarda `periodId` en `Movement`.
+Notas de implementación: el alta pide solo `startDate` y calcula `endDate = startDate + 13 días`. La selección inicial elige la quincena vigente; si no hay una vigente, elige la más cercana por fecha y prioriza la futura en caso de empate. La asociación movimiento↔quincena se guarda en `Movement.periodId` y `GET /api/plan` filtra por ese campo.
 
 ### Hito 3 — Gastos fijos
 
@@ -259,6 +261,6 @@ npm run build
 
 ## 12. Próxima acción recomendada
 
-Los hitos 1 y 2 quedaron completados y verificados el 2026-11-25 con 24 pruebas de backend, build y lint del frontend, y arranque real con `/api/health`, `/api/movements`, `/api/periods` y `/api/plan` respondiendo correctamente.
+Los hitos 1 y 2 quedaron completados y verificados el 2026-11-25 con 25 pruebas de backend, build y lint del frontend, y arranque real con `/api/health`, `/api/movements`, `/api/periods` y `/api/plan` respondiendo correctamente.
 
 Siguiente hito sugerido: Hito 3, gastos fijos con frecuencia configurable. Requiere definir previamente qué tasa se usa para un gasto fijo en USD. Iniciarlo solo cuando el usuario lo pida. Después, actualizar `Seguimiento_Finanzas_Personales.md` y `98_Logs_IA/log_actividad.md` en la bóveda desde fuera de la app.

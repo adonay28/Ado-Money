@@ -16,6 +16,8 @@ Scaffold inicial creado y verificado el 2026-11-25, ampliado el mismo día con e
 - Vista de planificación con ingresos, gastos y saldo en COP.
 - Menú superior horizontal de quincenas y popups separados para agregar ingresos y gastos.
 - Edición y eliminación de movimientos desde la tabla de la quincena.
+- Traslado de movimientos entre quincenas desde el selector del popup de edición.
+- Notificación breve de éxito al crear, editar o eliminar movimientos y al crear quincenas.
 
 Todavía no se implementaron gastos fijos ni la vista financiera completa con filtros y reportes.
 
@@ -38,6 +40,8 @@ Todavía no se implementaron gastos fijos ni la vista financiera completa con fi
 | Inicio de periodo | Normalmente viernes |
 | Gastos fijos | Configurables en la app, incluida su frecuencia |
 | Ingresos | Registro manual desde la app |
+| Fecha del movimiento | Opcional; si se omite, el movimiento queda asociado a la quincena visible |
+| Asociación a quincena | Se guarda en `periodId`; el plan filtra por quincena, no por fecha |
 
 La app no consulta tipos de cambio externos ni crea periodos futuros automáticamente.
 
@@ -109,14 +113,14 @@ Period
   endDate             # 14 días
 ```
 
-`Movement` y `Period` ya están implementados; `FixedExpense` sigue siendo propuesta. `Movement` aún no guarda `periodId`: la asociación con la quincena se resuelve por rango de fechas. La precisión y el redondeo de `amountCop` ya están definidos: 2 decimales con `HALF_UP`. La tasa aplicable a gastos fijos en USD sigue pendiente.
+`Movement` y `Period` ya están implementados; `FixedExpense` sigue siendo propuesta. `Movement` guarda `periodId` y su `date` es opcional. La precisión y el redondeo de `amountCop` ya están definidos: 2 decimales con `HALF_UP`. La tasa aplicable a gastos fijos en USD sigue pendiente.
 
 ## API
 
 ### Implementada
 
 - `GET /api/health` → estado del backend.
-- `POST /api/movements` — registra un gasto o ingreso en COP o USD y guarda su equivalente en COP con 2 decimales.
+- `POST /api/movements` — registra un gasto o ingreso en COP o USD, guarda su equivalente en COP con 2 decimales y lo asocia al `periodId` indicado; la fecha es opcional.
 - `GET /api/movements` → lista todos los movimientos registrados.
 - `PUT /api/movements/{id}` — edita un movimiento y recalcula su equivalente en COP.
 - `DELETE /api/movements/{id}` — elimina un movimiento; responde `204`.
@@ -167,7 +171,7 @@ npm run lint
 
 Resultado verificado el 2026-11-25:
 
-- 24 tests de backend en verde, incluidos conversión, validación, creación, edición, eliminación, periodos y planes.
+- 25 tests de backend en verde, incluidos conversión, validación, creación, edición, eliminación, periodos, planes y movimientos sin fecha.
 - Build del frontend correcto.
 - Lint correcto.
 - Arranque local con SQLite correcto.

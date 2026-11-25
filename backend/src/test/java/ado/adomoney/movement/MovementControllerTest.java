@@ -20,6 +20,8 @@ import java.util.Map;
 
 import static ado.adomoney.movement.MovementCurrency.COP;
 import static ado.adomoney.movement.MovementCurrency.USD;
+import ado.adomoney.period.Period;
+import ado.adomoney.period.PeriodRepository;
 import static ado.adomoney.movement.MovementType.EXPENSE;
 import static ado.adomoney.movement.MovementType.INCOME;
 import static org.hamcrest.Matchers.containsString;
@@ -45,12 +47,37 @@ class MovementControllerTest {
     @Autowired
     private MovementRepository repository;
 
+    @Autowired
+    private PeriodRepository periodRepository;
+
     private MockMvc mockMvc;
 
     @BeforeEach
     void setUp() {
         mockMvc = MockMvcBuilders.webAppContextSetup(webApplicationContext).build();
         repository.deleteAll();
+        periodRepository.deleteAll();
+    }
+
+    @Test
+    void createsMovementWithoutDateLinkedToPeriod() throws Exception {
+        Period period = periodRepository.saveAndFlush(
+                new Period(LocalDate.of(2026, 11, 27), LocalDate.of(2026, 12, 10)));
+
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("type", "INCOME");
+        payload.put("description", "Saldo inicial");
+        payload.put("originalAmount", "100.005");
+        payload.put("currency", "COP");
+        payload.put("periodId", period.getId());
+
+        mockMvc.perform(post("/api/movements")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(payload)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.date").value(nullValue()))
+                .andExpect(jsonPath("$.periodId").value(period.getId()))
+                .andExpect(jsonPath("$.amountCop").value(100.01));
     }
 
     @Test
@@ -115,7 +142,7 @@ class MovementControllerTest {
                 new BigDecimal("100.005"),
                 COP,
                 null,
-                new BigDecimal("100.01")));
+                new BigDecimal("100.01"), null));
 
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("type", "INCOME");
@@ -156,7 +183,7 @@ class MovementControllerTest {
                 new BigDecimal("10"),
                 COP,
                 null,
-                new BigDecimal("10.00")));
+                new BigDecimal("10.00"), null));
 
         mockMvc.perform(delete("/api/movements/" + movement.getId()))
                 .andExpect(status().isNoContent());
@@ -181,7 +208,7 @@ class MovementControllerTest {
                 new BigDecimal("100.005"),
                 COP,
                 null,
-                new BigDecimal("100.01")));
+                new BigDecimal("100.01"), null));
         repository.save(new Movement(
                 INCOME,
                 LocalDate.of(2026, 11, 26),
@@ -189,7 +216,7 @@ class MovementControllerTest {
                 new BigDecimal("2"),
                 USD,
                 new BigDecimal("4000.555"),
-                new BigDecimal("8001.11")));
+                new BigDecimal("8001.11"), null));
 
         mockMvc.perform(get("/api/movements"))
                 .andExpect(status().isOk())

@@ -13,7 +13,6 @@ public record CreateMovementRequest(
         @NotNull(message = "El tipo de movimiento es obligatorio")
         MovementType type,
 
-        @NotNull(message = "La fecha es obligatoria")
         LocalDate date,
 
         @NotBlank(message = "La descripción es obligatoria")
@@ -27,7 +26,9 @@ public record CreateMovementRequest(
         MovementCurrency currency,
 
         @DecimalMin(value = "0.0", inclusive = false, message = "La tasa debe ser mayor que cero")
-        BigDecimal exchangeRateCopPerUsd) {
+        BigDecimal exchangeRateCopPerUsd,
+
+        Long periodId) {
 
     @JsonIgnore
     @AssertTrue(message = "La tasa COP por USD es obligatoria para movimientos en USD")
