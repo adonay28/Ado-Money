@@ -311,4 +311,6 @@ npm run build
 
 Los hitos 1 y 2 quedaron completados y verificados el 2026-11-25. El 2026-11-27 se agregó la asignación manual de gastos fijos y, a continuación, el menú de secciones con la pantalla de deudas: 50 pruebas de backend en verde, `npm run build` y `npm run lint` correctos, y verificación real de `/api/health`, `/api/debts`, la conversión COP/USD/EUR de deudas y el rechazo de deudas en moneda extranjera sin tasa (400), usando una base SQLite temporal.
 
+También el 2026-11-27 se corrigió el error al guardar deudas en EUR sobre bases SQLite creadas antes del soporte de EUR: Hibernate no modifica los `CHECK` existentes, así que al arrancar se reconstruyen `movements`, `debts` y `fixed_expenses` para admitir EUR, conservando filas y secuencias. Quedaron 61 pruebas de backend en verde.
+
 Siguiente hito sugerido: definir con el usuario si los gastos fijos necesitan frecuencia y generación automática, además de desactivación lógica. Después, actualizar `Seguimiento_Finanzas_Personales.md` y `98_Logs_IA/log_actividad.md` en la bóveda desde fuera de la app.
