@@ -22,6 +22,8 @@ Scaffold inicial creado y verificado el 2026-11-25, ampliado el mismo día con e
 - Tasa COP por USD capturada al asignar un gasto fijo en USD; no se guarda en la plantilla.
 - Protección contra asignar dos veces el mismo gasto fijo en una quincena.
 - Notificación breve de éxito al crear, editar o eliminar movimientos, crear quincenas y asignar gastos fijos.
+- Menú de secciones para alternar entre la planificación y las deudas.
+- Pantalla de deudas para recordar: alta, edición, eliminación y total en COP.
 
 La frecuencia automática de gastos fijos y la vista financiera completa con filtros y reportes todavía no están implementadas.
 
@@ -43,6 +45,7 @@ La frecuencia automática de gastos fijos y la vista financiera completa con fil
 | Primer periodo | 2026-11-27 |
 | Inicio de periodo | Normalmente viernes |
 | Gastos fijos | Configurables en la app, incluida su frecuencia |
+| Deudas | Recordatorio persistido en SQLite con descripción, importe y moneda |
 | Ingresos | Registro manual desde la app |
 | Fecha del movimiento | Opcional; si se omite, el movimiento queda asociado a la quincena visible |
 | Asociación a quincena | Se guarda en `periodId`; el plan filtra por quincena, no por fecha |
@@ -59,6 +62,7 @@ La app no consulta tipos de cambio externos ni crea periodos futuros automática
 6. Cada planificación posterior debe ser creada manualmente por el usuario y asociada a la siguiente quincena.
 7. Los gastos fijos se configuran una vez en un panel lateral y se asignan manualmente a cada quincena arrastrándolos o con «Agregar». La frecuencia automática todavía no está implementada.
 8. La v1 se centra en ingresos manuales; no se asumen ingresos recurrentes hasta confirmarlos.
+9. Las deudas conservan importe y moneda originales; en USD capturan la tasa COP por USD al registrarlas y guardan el equivalente en COP con 2 decimales y redondeo `HALF_UP`.
 
 ## Arquitectura
 
@@ -72,6 +76,7 @@ Ado-Money/
 │       ├── movement/                # gastos, ingresos y conversión
 │       ├── period/                  # creación manual de quincenas
 │       ├── fixedexpense/            # gastos fijos y frecuencia
+│       ├── debt/                    # deudas para recordar
 │       └── persistence/             # configuración SQLite
 ├── frontend/                        # React + Vite + TypeScript
 │   └── src/
@@ -79,14 +84,16 @@ Ado-Money/
 │       ├── App.tsx
 │       ├── movements/
 │       ├── periods/
-│       └── fixedExpenses/
+│       ├── fixedExpenses/
+│       ├── debts/
+│       └── navigation/
 ├── dev.sh                           # arranca backend y frontend
 ├── README.md
 ├── AGENTS.md                        # reglas para agentes y Graphify
 └── AI_HANDOFF.md                    # plan detallado de implementación
 ```
 
-Las carpetas `movement`, `movements`, `period`, `periods`, `fixedexpense` y `fixedExpenses` ya están implementadas; la consulta de planes vive en `backend/src/main/java/ado/adomoney/plan`.
+Las carpetas `movement`, `movements`, `period`, `periods`, `fixedexpense`, `fixedExpenses`, `debt`, `debts` y `navigation` ya están implementadas; la consulta de planes vive en `backend/src/main/java/ado/adomoney/plan`.
 
 ## Modelo de datos previsto
 
@@ -108,13 +115,21 @@ FixedExpense
   originalAmount
   currency: COP | USD
 
+Debt
+  id
+  description
+  originalAmount
+  currency: COP | USD
+  exchangeRateCopPerUsd  # requerido solo para USD
+  amountCop
+
 Period
   id
   startDate
   endDate             # 14 días
 ```
 
-`Movement`, `FixedExpense` y `Period` ya están implementados. `Movement` guarda `periodId` y su `date` es opcional. La precisión y el redondeo de `amountCop` ya están definidos: 2 decimales con `HALF_UP`. Al asignar un gasto fijo en USD se pide la tasa del momento; la plantilla no almacena tasa. La frecuencia automática de gastos fijos sigue pendiente.
+`Movement`, `FixedExpense`, `Debt` y `Period` ya están implementados. `Movement` guarda `periodId` y su `date` es opcional. La precisión y el redondeo de `amountCop` ya están definidos: 2 decimales con `HALF_UP`. Al asignar un gasto fijo en USD se pide la tasa del momento; la plantilla no almacena tasa. La frecuencia automática de gastos fijos sigue pendiente.
 
 ## API
 
@@ -134,6 +149,10 @@ Period
 - `PUT /api/fixed-expenses/{id}` — edita un gasto fijo.
 - `DELETE /api/fixed-expenses/{id}` — elimina un gasto fijo; responde `204`.
 - `POST /api/fixed-expenses/{id}/apply` — asigna el gasto fijo a una quincena y crea un movimiento de gasto; exige tasa si la moneda es USD y responde `409` si ya está asignado a esa quincena.
+- `GET /api/debts` → lista las deudas registradas.
+- `POST /api/debts` — crea una deuda con descripción, importe y moneda; exige tasa COP por USD si la moneda es USD.
+- `PUT /api/debts/{id}` — edita una deuda y recalcula su equivalente en COP.
+- `DELETE /api/debts/{id}` — elimina una deuda; responde `204`.
 
 ### Prevista
 
@@ -173,13 +192,13 @@ npm run build
 npm run lint
 ```
 
-Resultado verificado el 2026-11-25:
+Resultado verificado el 2026-11-27:
 
-- 25 tests de backend en verde, incluidos conversión, validación, creación, edición, eliminación, periodos, planes y movimientos sin fecha.
+- 50 tests de backend en verde, incluidos conversión, validación, creación, edición, eliminación, periodos, planes, movimientos sin fecha y deudas.
 - Build del frontend correcto.
 - Lint correcto.
 - Arranque local con SQLite correcto.
-- `GET /api/health`, `/api/movements`, `/api/periods` y `/api/plan` responden correctamente.
+- `GET /api/health`, `/api/movements`, `/api/periods`, `/api/plan` y `/api/debts` responden correctamente.
 
 Los tests usan SQLite en memoria y no deben tocar la base de datos real del usuario.
 
@@ -189,7 +208,8 @@ Los tests usan SQLite en memoria y no deben tocar la base de datos real del usua
 2. **Periodos manuales — completado:** creación explícita de quincenas de 14 días, control de duplicados y selección de la vigente o más cercana.
 3. **Gastos fijos:** alta, edición, frecuencia y aplicación a planificaciones.
 4. **Frontend financiero — parcial:** menú horizontal de quincenas, vista quincenal en COP y popups para ingresos y gastos; faltan reportes y filtros adicionales.
-5. **Robustecimiento:** precisión, redondeo, respaldos, migraciones y criterios de finalización.
+5. **Deudas — completado:** menú de secciones y pantalla de deudas persistidas en SQLite con equivalente en COP.
+6. **Robustecimiento:** precisión, redondeo, respaldos, migraciones y criterios de finalización.
 
 El detalle por hitos y criterios de aceptación está en [AI_HANDOFF.md](AI_HANDOFF.md).
 

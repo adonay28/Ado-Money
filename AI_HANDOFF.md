@@ -29,6 +29,7 @@ El código vive fuera de la bóveda. La app no debe leer ni escribir notas de Ob
 | Primer periodo | 2026-11-27 |
 | Inicio de periodo | Normalmente viernes |
 | Gastos fijos | Se configuran en la app, incluida su frecuencia |
+| Deudas | Confirmado el 2026-11-27: se guardan en SQLite desde una pantalla propia con descripción, importe y moneda; la tasa COP por USD se captura al registrar la deuda |
 | Ingresos | Registro manual desde la app |
 
 No consultar tasas de cambio externas. No crear periodos futuros automáticamente.
@@ -66,7 +67,9 @@ Valores temporales del scaffold que no son decisiones de negocio:
 - Entidad `FixedExpense`, repositorio, DTOs y servicio de gastos fijos repetibles.
 - `GET/POST /api/fixed-expenses`, `PUT/DELETE /api/fixed-expenses/{id}` y `POST /api/fixed-expenses/{id}/apply`.
 - La asignación crea un movimiento de gasto con `fixedExpenseId`; evita duplicados en la misma quincena y exige tasa cuando la plantilla es USD.
-- Manejo de errores de validación con respuestas 400, quincena o gasto fijo inexistente con 404 y gasto fijo ya asignado con 409.
+- Manejo de errores de validación con respuestas 400, quincena, gasto fijo o deuda inexistente con 404 y gasto fijo ya asignado con 409.
+- Entidad `Debt`, repositorio, DTOs y servicio de deudas; conserva importe y moneda originales, captura la tasa para USD y calcula `amountCop` con 2 decimales mediante `HALF_UP`.
+- `GET/POST /api/debts` y `PUT/DELETE /api/debts/{id}`.
 
 ### Frontend
 
@@ -86,6 +89,8 @@ Valores temporales del scaffold que no son decisiones de negocio:
 - Diálogo de tasa COP por USD al asignar un gasto fijo en USD.
 - La pantalla initial se centra en la planificación; se retiraron las tarjetas informativas del pie.
 - Notificación breve de éxito al crear o editar movimientos, eliminar movimientos, crear quincenas y asignar gastos fijos.
+- Menú de secciones para alternar entre planificación y deudas.
+- Pantalla de deudas con alta, edición, eliminación, tasa condicional para USD y total en COP.
 
 ## 6. Arquitectura objetivo
 
@@ -97,6 +102,7 @@ backend/src/main/java/ado/adomoney/
 ├── movement/       # gastos, ingresos y conversión
 ├── period/         # creación manual de quincenas
 ├── fixedexpense/   # gastos fijos repetibles
+├── debt/           # deudas para recordar
 └── persistence/    # configuración SQLite
 
 frontend/src/
@@ -104,7 +110,9 @@ frontend/src/
 ├── App.tsx
 ├── movements/
 ├── periods/
-└── fixedExpenses/
+├── fixedExpenses/
+├── debts/
+└── navigation/
 ```
 
 Mantener controladores delgados. La lógica de conversión, fechas y asignación de gastos fijos debe vivir en servicios testeables.
@@ -132,6 +140,14 @@ FixedExpense
   originalAmount
   currency: COP | USD
 
+Debt
+  id
+  description
+  originalAmount
+  currency: COP | USD
+  exchangeRateCopPerUsd  # requerido solo para USD
+  amountCop
+
 Period
   id
   startDate
@@ -154,6 +170,8 @@ Reglas importantes:
 - `GET/POST /api/fixed-expenses`
 - `PUT/DELETE /api/fixed-expenses/{id}`
 - `POST /api/fixed-expenses/{id}/apply`
+- `GET/POST /api/debts`
+- `PUT/DELETE /api/debts/{id}`
 - `GET /api/plan?periodId=...`
 
 Validaciones mínimas:
@@ -167,6 +185,7 @@ Validaciones mínimas:
 - Descripción no vacía en gastos fijos.
 - La asignación de un gasto fijo requiere una quincena existente y, para USD, una tasa mayor que cero.
 - No asignar dos veces el mismo gasto fijo a la misma quincena.
+- Descripción no vacía en deudas, importe mayor que cero y tasa COP por USD obligatoria para deudas en USD.
 
 ## 9. Plan por hitos
 
@@ -236,6 +255,17 @@ Criterio de aceptación implementado: el usuario agrega gastos repetibles, los v
 4. Documentar instalación y recuperación de datos.
 5. Confirmar criterio de finalización con el usuario.
 
+### Hito 6 — Deudas para recordar — completado el 2026-11-27
+
+- [x] Definir con el usuario la persistencia y los campos: backend SQLite; descripción, importe y moneda con tasa capturada para USD.
+- [x] Implementar `Debt`, repositorio, DTOs, servicio y CRUD en `/api/debts`.
+- [x] Calcular y guardar el equivalente en COP con 2 decimales y `HALF_UP`, conservando importe y tasa originales.
+- [x] Agregar un menú de secciones para alternar entre planificación y deudas.
+- [x] Agregar la pantalla de deudas con alta, edición, eliminación, confirmación y total en COP.
+- [x] Añadir pruebas de creación, listado, validación, conversión COP/USD, edición, eliminación e ids inexistentes.
+
+Criterio de aceptación: el usuario cambia a la sección «Deudas», registra deudas en COP o USD, ve su equivalente en COP y puede editarlas o eliminarlas.
+
 ## 10. Estrategia de pruebas
 
 Backend:
@@ -244,6 +274,7 @@ Backend:
 - Tests de validación, edición y eliminación de movimientos, incluidos importe inválido, tasa USD obligatoria e ids inexistentes.
 - Tests de creación manual de periodos, duplicados, selección inicial y plan por rango de fechas.
 - Tests de gastos fijos: alta, validación, edición, eliminación, asignación COP/USD, tasa obligatoria, duplicados por quincena y quincenas o gastos inexistentes.
+- Tests de deudas: alta, listado, validación, conversión COP/USD con redondeo, edición, eliminación e ids inexistentes.
 - Test de contexto con SQLite en memoria.
 - No usar la base de datos real del usuario en los tests.
 
@@ -276,6 +307,6 @@ npm run build
 
 ## 12. Próxima acción recomendada
 
-Los hitos 1 y 2 quedaron completados y verificados el 2026-11-25. El 2026-11-27 se agregó la asignación manual de gastos fijos: 39 pruebas de backend en verde, `npm run build` y `npm run lint` correctos, y verificación real de `/api/health`, alta de gastos fijos, asignación a una quincena, rechazo de duplicados (409) y arranque con una copia de la base SQLite existente.
+Los hitos 1 y 2 quedaron completados y verificados el 2026-11-25. El 2026-11-27 se agregó la asignación manual de gastos fijos y, a continuación, el menú de secciones con la pantalla de deudas: 50 pruebas de backend en verde, `npm run build` y `npm run lint` correctos, y verificación real de `/api/health`, `/api/debts`, la conversión COP/USD de deudas y el rechazo de deudas USD sin tasa (400), usando una base SQLite temporal.
 
 Siguiente hito sugerido: definir con el usuario si los gastos fijos necesitan frecuencia y generación automática, además de desactivación lógica. Después, actualizar `Seguimiento_Finanzas_Personales.md` y `98_Logs_IA/log_actividad.md` en la bóveda desde fuera de la app.

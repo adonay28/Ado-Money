@@ -1,5 +1,6 @@
 package ado.adomoney.web;
 
+import ado.adomoney.debt.DebtNotFoundException;
 import ado.adomoney.fixedexpense.FixedExpenseAlreadyAppliedException;
 import ado.adomoney.fixedexpense.FixedExpenseNotFoundException;
 import ado.adomoney.movement.MovementNotFoundException;
@@ -45,6 +46,12 @@ public class ApiExceptionHandler {
 
     @ExceptionHandler(FixedExpenseNotFoundException.class)
     public ResponseEntity<ApiError> handleFixedExpenseNotFound(FixedExpenseNotFoundException exception) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(new ApiError(exception.getMessage(), List.of()));
+    }
+
+    @ExceptionHandler(DebtNotFoundException.class)
+    public ResponseEntity<ApiError> handleDebtNotFound(DebtNotFoundException exception) {
         return ResponseEntity.status(HttpStatus.NOT_FOUND)
                 .body(new ApiError(exception.getMessage(), List.of()));
     }

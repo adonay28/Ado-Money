@@ -47,6 +47,22 @@ export interface ApplyFixedExpenseRequest {
   exchangeRateCopPerUsd?: string;
 }
 
+export interface DebtResponse {
+  id: number;
+  description: string;
+  originalAmount: number;
+  currency: MovementCurrency;
+  exchangeRateCopPerUsd: number | null;
+  amountCop: number;
+}
+
+export interface CreateDebtRequest {
+  description: string;
+  originalAmount: string;
+  currency: MovementCurrency;
+  exchangeRateCopPerUsd?: string;
+}
+
 export interface PeriodResponse {
   id: number;
   startDate: string;
@@ -204,4 +220,37 @@ export function applyFixedExpense(
     body: JSON.stringify(requestBody),
     signal,
   });
+}
+
+export function fetchDebts(signal?: AbortSignal): Promise<DebtResponse[]> {
+  return request<DebtResponse[]>("/api/debts", { signal });
+}
+
+export function createDebt(
+  debt: CreateDebtRequest,
+  signal?: AbortSignal,
+): Promise<DebtResponse> {
+  return request<DebtResponse>("/api/debts", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(debt),
+    signal,
+  });
+}
+
+export function updateDebt(
+  id: number,
+  debt: CreateDebtRequest,
+  signal?: AbortSignal,
+): Promise<DebtResponse> {
+  return request<DebtResponse>(`/api/debts/${id}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(debt),
+    signal,
+  });
+}
+
+export function deleteDebt(id: number, signal?: AbortSignal): Promise<void> {
+  return request<void>(`/api/debts/${id}`, { method: "DELETE", signal });
 }

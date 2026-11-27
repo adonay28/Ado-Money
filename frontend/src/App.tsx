@@ -1,14 +1,18 @@
 import { useCallback, useEffect, useState } from "react";
 import {
+  fetchDebts,
   fetchFixedExpenses,
   fetchHealth,
   fetchInitialPeriod,
   fetchPeriods,
   fetchPlan,
+  type DebtResponse,
   type FixedExpenseResponse,
   type PeriodResponse,
   type PlanResponse,
 } from "./api";
+import DebtsView from "./debts/DebtsView";
+import ScreenNav, { type Screen } from "./navigation/ScreenNav";
 import PeriodTabs from "./periods/PeriodTabs";
 import PlanView from "./periods/PlanView";
 import Toast from "./Toast";
@@ -19,6 +23,8 @@ export default function App() {
   const [selectedPeriodId, setSelectedPeriodId] = useState<number | null>(null);
   const [plan, setPlan] = useState<PlanResponse | null>(null);
   const [fixedExpenses, setFixedExpenses] = useState<FixedExpenseResponse[]>([]);
+  const [debts, setDebts] = useState<DebtResponse[]>([]);
+  const [screen, setScreen] = useState<Screen>("planificacion");
   const [loadingPlan, setLoadingPlan] = useState(false);
   const [planError, setPlanError] = useState("");
   const [toast, setToast] = useState("");
@@ -70,6 +76,22 @@ export default function App() {
   useEffect(() => {
     reloadFixedExpenses();
   }, [reloadFixedExpenses]);
+
+  const reloadDebts = useCallback(() => {
+    fetchDebts()
+      .then(setDebts)
+      .catch((cause: unknown) => {
+        setToast(
+          cause instanceof Error
+            ? cause.message
+            : "No se pudieron cargar las deudas",
+        );
+      });
+  }, []);
+
+  useEffect(() => {
+    reloadDebts();
+  }, [reloadDebts]);
 
   const loadPlan = useCallback((periodId: number, signal?: AbortSignal) => {
     setLoadingPlan(true);
@@ -131,24 +153,32 @@ export default function App() {
         <span className="sr-only">{status}</span>
       </div>
 
-      <PeriodTabs
-        periods={periods}
-        selectedId={selectedPeriodId}
-        onSelect={setSelectedPeriodId}
-        onCreated={handlePeriodCreated}
-        onNotify={setToast}
-      />
+      <ScreenNav active={screen} onSelect={setScreen} />
 
-      <PlanView
-        periods={periods}
-        plan={plan}
-        loading={loadingPlan}
-        error={planError}
-        fixedExpenses={fixedExpenses}
-        onFixedExpensesChanged={reloadFixedExpenses}
-        onMovementCreated={handleMovementCreated}
-        onNotify={setToast}
-      />
+      {screen === "planificacion" ? (
+        <>
+          <PeriodTabs
+            periods={periods}
+            selectedId={selectedPeriodId}
+            onSelect={setSelectedPeriodId}
+            onCreated={handlePeriodCreated}
+            onNotify={setToast}
+          />
+
+          <PlanView
+            periods={periods}
+            plan={plan}
+            loading={loadingPlan}
+            error={planError}
+            fixedExpenses={fixedExpenses}
+            onFixedExpensesChanged={reloadFixedExpenses}
+            onMovementCreated={handleMovementCreated}
+            onNotify={setToast}
+          />
+        </>
+      ) : (
+        <DebtsView debts={debts} onChanged={reloadDebts} onNotify={setToast} />
+      )}
 
       {toast && <Toast message={toast} onClose={() => setToast("")} />}
     </main>
