@@ -19,9 +19,9 @@ export default function DebtDialog({ debt, onClose, onSaved }: DebtDialogProps) 
   const [amount, setAmount] = useState(debt ? String(debt.originalAmount) : "");
   const [currency, setCurrency] = useState<MovementCurrency>(debt?.currency ?? "COP");
   const [rate, setRate] = useState(
-    debt?.exchangeRateCopPerUsd === null || debt?.exchangeRateCopPerUsd === undefined
+    debt?.exchangeRateCop === null || debt?.exchangeRateCop === undefined
       ? ""
-      : String(debt.exchangeRateCopPerUsd),
+      : String(debt.exchangeRateCop),
   );
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -44,7 +44,7 @@ export default function DebtDialog({ debt, onClose, onSaved }: DebtDialogProps) 
       description: description.trim(),
       originalAmount: parseAmountInput(amount),
       currency,
-      ...(currency === "USD" ? { exchangeRateCopPerUsd: parseAmountInput(rate) } : {}),
+      ...(currency !== "COP" ? { exchangeRateCop: parseAmountInput(rate) } : {}),
     };
 
     const save = debt ? updateDebt(debt.id, payload) : createDebt(payload);
@@ -116,12 +116,13 @@ export default function DebtDialog({ debt, onClose, onSaved }: DebtDialogProps) 
               >
                 <option value="COP">COP</option>
                 <option value="USD">USD</option>
+                <option value="EUR">EUR</option>
               </select>
             </div>
 
-            {currency === "USD" && (
+            {currency !== "COP" && (
               <div className="field field-full">
-                <label htmlFor="debt-rate">Tasa COP por USD</label>
+                <label htmlFor="debt-rate">Tasa COP por {currency}</label>
                 <input
                   id="debt-rate"
                   type="text"
@@ -143,7 +144,7 @@ export default function DebtDialog({ debt, onClose, onSaved }: DebtDialogProps) 
             <button className="button secondary" type="button" onClick={onClose} disabled={submitting}>
               Cancelar
             </button>
-            {currency === "USD" && (
+            {currency !== "COP" && (
               <span className="rate-note">El equivalente en COP se calcula con 2 decimales.</span>
             )}
           </div>

@@ -93,7 +93,7 @@ export default function PlanView({
 
     applyFixedExpense(fixedExpense.id, {
       periodId: plan.periodId,
-      ...(rate ? { exchangeRateCopPerUsd: parseAmountInput(rate) } : {}),
+      ...(rate ? { exchangeRateCop: parseAmountInput(rate) } : {}),
     })
       .then(() => {
         setApplyDialog(null);
@@ -120,7 +120,7 @@ export default function PlanView({
       return;
     }
 
-    if (fixedExpense.currency === "USD") {
+    if (fixedExpense.currency !== "COP") {
       setApplyError("");
       setApplyDialog(fixedExpense);
       return;

@@ -10,7 +10,7 @@ Scaffold inicial creado y verificado el 2026-11-25, ampliado el mismo día con e
 - Frontend React con pantalla de estado del backend.
 - Endpoint `GET /api/health`.
 - Script de desarrollo y pruebas básicas.
-- Registro de gastos e ingresos en COP y USD con tasa capturada por movimiento.
+- Registro de gastos e ingresos en COP, USD y EUR con tasa capturada por movimiento.
 - Equivalente en COP guardado con 2 decimales y redondeo `HALF_UP`.
 - Creación manual de quincenas de 14 días y selección de la vigente o la más cercana.
 - Vista de planificación con ingresos, gastos y saldo en COP.
@@ -19,7 +19,7 @@ Scaffold inicial creado y verificado el 2026-11-25, ampliado el mismo día con e
 - Traslado de movimientos entre quincenas desde el selector del popup de edición.
 - Gastos fijos repetibles configurables desde un panel lateral.
 - Asignación de un gasto fijo a la quincena visible arrastrándolo o pulsando «Agregar a planificación actual».
-- Tasa COP por USD capturada al asignar un gasto fijo en USD; no se guarda en la plantilla.
+- Tasa COP por la moneda extranjera capturada al asignar un gasto fijo en USD o EUR; no se guarda en la plantilla.
 - Protección contra asignar dos veces el mismo gasto fijo en una quincena.
 - Notificación breve de éxito al crear, editar o eliminar movimientos, crear quincenas y asignar gastos fijos.
 - Menú de secciones para alternar entre la planificación y las deudas.
@@ -35,8 +35,8 @@ La frecuencia automática de gastos fijos y la vista financiera completa con fil
 | Frontend | React 19 + Vite + TypeScript |
 | Persistencia | SQLite local |
 | Moneda principal | COP |
-| Moneda adicional | USD |
-| Conversión | Tasa **COP por USD** ingresada al registrar cada movimiento en USD, ya sea gasto o ingreso |
+| Monedas adicionales | USD, EUR |
+| Conversión | Tasa **COP por la moneda extranjera** (USD o EUR) ingresada al registrar cada movimiento en esa moneda, ya sea gasto o ingreso |
 | Equivalente COP | Calculado con 2 decimales y redondeo `HALF_UP`; importe y tasa originales se conservan |
 | Totales | Expresados en COP usando el equivalente guardado del movimiento |
 | Planificación | Periodos de 14 días creados manualmente |
@@ -54,15 +54,15 @@ La app no consulta tipos de cambio externos ni crea periodos futuros automática
 
 ## Reglas de negocio
 
-1. Cada movimiento conserva su importe y moneda originales: COP o USD.
-2. Para USD, la tasa se captura al crear el movimiento.
+1. Cada movimiento conserva su importe y moneda originales: COP, USD o EUR.
+2. Para USD o EUR, la tasa se captura al crear el movimiento.
 3. El equivalente en COP se calcula como `monto_usd × tasa_cop_por_usd` y se guarda con 2 decimales mediante redondeo `HALF_UP`; para COP equivale al importe original con ese mismo escalado.
 4. Los totales y las planificaciones se expresan en COP.
 5. El primer periodo abarca 14 días desde el 2026-11-27.
 6. Cada planificación posterior debe ser creada manualmente por el usuario y asociada a la siguiente quincena.
 7. Los gastos fijos se configuran una vez en un panel lateral y se asignan manualmente a cada quincena arrastrándolos o con «Agregar a planificación actual». La frecuencia automática todavía no está implementada.
 8. La v1 se centra en ingresos manuales; no se asumen ingresos recurrentes hasta confirmarlos.
-9. Las deudas conservan importe y moneda originales; en USD capturan la tasa COP por USD al registrarlas y guardan el equivalente en COP con 2 decimales y redondeo `HALF_UP`.
+9. Las deudas conservan importe y moneda originales; en USD o EUR capturan la tasa COP correspondiente al registrarlas y guardan el equivalente en COP con 2 decimales y redondeo `HALF_UP`.
 
 ## Arquitectura
 
@@ -104,8 +104,8 @@ Movement
   date
   description
   originalAmount
-  currency: COP | USD
-  exchangeRateCopPerUsd  # requerido solo para USD
+  currency: COP | USD | EUR
+  exchangeRateCop  # requerido para USD o EUR
   amountCop
   periodId
 
@@ -113,14 +113,14 @@ FixedExpense
   id
   description
   originalAmount
-  currency: COP | USD
+  currency: COP | USD | EUR
 
 Debt
   id
   description
   originalAmount
-  currency: COP | USD
-  exchangeRateCopPerUsd  # requerido solo para USD
+  currency: COP | USD | EUR
+  exchangeRateCop  # requerido para USD o EUR
   amountCop
 
 Period
@@ -129,14 +129,14 @@ Period
   endDate             # 14 días
 ```
 
-`Movement`, `FixedExpense`, `Debt` y `Period` ya están implementados. `Movement` guarda `periodId` y su `date` es opcional. La precisión y el redondeo de `amountCop` ya están definidos: 2 decimales con `HALF_UP`. Al asignar un gasto fijo en USD se pide la tasa del momento; la plantilla no almacena tasa. La frecuencia automática de gastos fijos sigue pendiente.
+`Movement`, `FixedExpense`, `Debt` y `Period` ya están implementados. `Movement` guarda `periodId` y su `date` es opcional. La precisión y el redondeo de `amountCop` ya están definidos: 2 decimales con `HALF_UP`. Al asignar un gasto fijo en moneda extranjera se pide la tasa del momento; la plantilla no almacena tasa. La frecuencia automática de gastos fijos sigue pendiente.
 
 ## API
 
 ### Implementada
 
 - `GET /api/health` → estado del backend.
-- `POST /api/movements` — registra un gasto o ingreso en COP o USD, guarda su equivalente en COP con 2 decimales y lo asocia al `periodId` indicado; la fecha es opcional.
+- `POST /api/movements` — registra un gasto o ingreso en COP, USD o EUR, guarda su equivalente en COP con 2 decimales y lo asocia al `periodId` indicado; la fecha es opcional.
 - `GET /api/movements` → lista todos los movimientos registrados.
 - `PUT /api/movements/{id}` — edita un movimiento y recalcula su equivalente en COP.
 - `DELETE /api/movements/{id}` — elimina un movimiento; responde `204`.
@@ -148,9 +148,9 @@ Period
 - `POST /api/fixed-expenses` — crea un gasto fijo con descripción, importe y moneda.
 - `PUT /api/fixed-expenses/{id}` — edita un gasto fijo.
 - `DELETE /api/fixed-expenses/{id}` — elimina un gasto fijo; responde `204`.
-- `POST /api/fixed-expenses/{id}/apply` — asigna el gasto fijo a una quincena y crea un movimiento de gasto; exige tasa si la moneda es USD y responde `409` si ya está asignado a esa quincena.
+- `POST /api/fixed-expenses/{id}/apply` — asigna el gasto fijo a una quincena y crea un movimiento de gasto; exige tasa si la moneda no es COP y responde `409` si ya está asignado a esa quincena.
 - `GET /api/debts` → lista las deudas registradas.
-- `POST /api/debts` — crea una deuda con descripción, importe y moneda; exige tasa COP por USD si la moneda es USD.
+- `POST /api/debts` — crea una deuda con descripción, importe y moneda; exige tasa COP si la moneda es USD o EUR.
 - `PUT /api/debts/{id}` — edita una deuda y recalcula su equivalente en COP.
 - `DELETE /api/debts/{id}` — elimina una deuda; responde `204`.
 
@@ -204,7 +204,7 @@ Los tests usan SQLite en memoria y no deben tocar la base de datos real del usua
 
 ## Hoja de ruta
 
-1. **Movimientos y conversión — completado:** altas de gastos e ingresos, validación, tasa capturada por movimiento y cálculo COP/USD con 2 decimales.
+1. **Movimientos y conversión — completado:** altas de gastos e ingresos, validación, tasa capturada por movimiento y cálculo COP/USD/EUR con 2 decimales.
 2. **Periodos manuales — completado:** creación explícita de quincenas de 14 días, control de duplicados y selección de la vigente o más cercana.
 3. **Gastos fijos:** alta, edición, frecuencia y aplicación a planificaciones.
 4. **Frontend financiero — parcial:** menú horizontal de quincenas, vista quincenal en COP y popups para ingresos y gastos; faltan reportes y filtros adicionales.
@@ -230,7 +230,7 @@ graphify query "¿Cómo se registra un movimiento?"
 
 ## Pendiente de confirmar
 
-- Tasa aplicable a gastos fijos en USD.
+- Tasa aplicable a gastos fijos en USD o EUR.
 - Si la v1 necesita ingresos recurrentes.
 - Criterios verificables para dar el proyecto por terminado.
 

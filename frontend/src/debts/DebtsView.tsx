@@ -74,7 +74,7 @@ export default function DebtsView({ debts, onChanged, onNotify }: DebtsViewProps
               <tr>
                 <th>Descripción</th>
                 <th>Importe original</th>
-                <th>Tasa COP/USD</th>
+                <th>Tasa COP</th>
                 <th>Equivalente COP</th>
                 <th>Acciones</th>
               </tr>
@@ -90,9 +90,9 @@ export default function DebtsView({ debts, onChanged, onNotify }: DebtsViewProps
                       {formatDecimal(debt.originalAmount)} {debt.currency}
                     </td>
                     <td>
-                      {debt.exchangeRateCopPerUsd === null
+                      {debt.exchangeRateCop === null
                         ? "—"
-                        : formatDecimal(debt.exchangeRateCopPerUsd)}
+                        : `${formatDecimal(debt.exchangeRateCop)} COP/${debt.currency}`}
                     </td>
                     <td className="amount-cop">{formatCop(debt.amountCop)}</td>
                     <td>

@@ -1,7 +1,6 @@
 package ado.adomoney.debt;
 
 import ado.adomoney.movement.MovementConversionService;
-import ado.adomoney.movement.MovementCurrency;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -66,12 +65,12 @@ public class DebtService {
         return conversionService.toCop(
                 request.originalAmount(),
                 request.currency(),
-                request.exchangeRateCopPerUsd());
+                request.exchangeRateCop());
     }
 
     private BigDecimal storedRate(CreateDebtRequest request) {
-        return request.currency() == MovementCurrency.USD
-                ? request.exchangeRateCopPerUsd()
+        return request.currency().requiresCopRate()
+                ? request.exchangeRateCop()
                 : null;
     }
 
@@ -81,7 +80,7 @@ public class DebtService {
                 debt.getDescription(),
                 debt.getOriginalAmount(),
                 debt.getCurrency(),
-                debt.getExchangeRateCopPerUsd(),
+                debt.getExchangeRateCop(),
                 debt.getAmountCop());
     }
 }

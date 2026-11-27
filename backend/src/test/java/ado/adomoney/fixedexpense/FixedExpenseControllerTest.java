@@ -159,7 +159,7 @@ class FixedExpenseControllerTest {
                 .andExpect(jsonPath("$.description").value("Arriendo"))
                 .andExpect(jsonPath("$.originalAmount").value(1500000.005))
                 .andExpect(jsonPath("$.currency").value("COP"))
-                .andExpect(jsonPath("$.exchangeRateCopPerUsd").value(nullValue()))
+                .andExpect(jsonPath("$.exchangeRateCop").value(nullValue()))
                 .andExpect(jsonPath("$.amountCop").value(1500000.01))
                 .andExpect(jsonPath("$.periodId").value(period.getId()))
                 .andExpect(jsonPath("$.fixedExpenseId").value(fixedExpense.getId()));
@@ -173,15 +173,48 @@ class FixedExpenseControllerTest {
                 new FixedExpense("Internet", new BigDecimal("30"), MovementCurrency.USD));
 
         Map<String, Object> payload = applyPayload(period.getId());
-        payload.put("exchangeRateCopPerUsd", "4000.555");
+        payload.put("exchangeRateCop", "4000.555");
 
         mockMvc.perform(post("/api/fixed-expenses/" + fixedExpense.getId() + "/apply")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(payload)))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.currency").value("USD"))
-                .andExpect(jsonPath("$.exchangeRateCopPerUsd").value(4000.555))
+                .andExpect(jsonPath("$.exchangeRateCop").value(4000.555))
                 .andExpect(jsonPath("$.amountCop").value(120016.65));
+    }
+
+    @Test
+    void appliesEurFixedExpenseWithCapturedRate() throws Exception {
+        Period period = periodRepository.saveAndFlush(
+                new Period(LocalDate.of(2026, 11, 27), LocalDate.of(2026, 12, 10)));
+        FixedExpense fixedExpense = repository.saveAndFlush(
+                new FixedExpense("Hosting", new BigDecimal("30"), MovementCurrency.EUR));
+
+        Map<String, Object> payload = applyPayload(period.getId());
+        payload.put("exchangeRateCop", "4500.555");
+
+        mockMvc.perform(post("/api/fixed-expenses/" + fixedExpense.getId() + "/apply")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(payload)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.currency").value("EUR"))
+                .andExpect(jsonPath("$.exchangeRateCop").value(4500.555))
+                .andExpect(jsonPath("$.amountCop").value(135016.65));
+    }
+
+    @Test
+    void rejectsEurFixedExpenseWithoutRate() throws Exception {
+        Period period = periodRepository.saveAndFlush(
+                new Period(LocalDate.of(2026, 11, 27), LocalDate.of(2026, 12, 10)));
+        FixedExpense fixedExpense = repository.saveAndFlush(
+                new FixedExpense("Hosting", new BigDecimal("30"), MovementCurrency.EUR));
+
+        mockMvc.perform(post("/api/fixed-expenses/" + fixedExpense.getId() + "/apply")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(applyPayload(period.getId()))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message", containsString("tasa")));
     }
 
     @Test

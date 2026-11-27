@@ -38,7 +38,7 @@ function initialState(type: MovementType, movement?: MovementResponse, periodId?
       description: movement.description,
       amount: String(movement.originalAmount),
       currency: movement.currency,
-      rate: movement.exchangeRateCopPerUsd === null ? "" : String(movement.exchangeRateCopPerUsd),
+      rate: movement.exchangeRateCop === null ? "" : String(movement.exchangeRateCop),
       periodId: String(movement.periodId ?? periodId ?? ""),
     };
   }
@@ -81,7 +81,7 @@ export default function MovementForm({
       description: form.description.trim(),
       originalAmount: parseAmountInput(form.amount),
       currency: form.currency,
-      ...(form.currency === "USD" ? { exchangeRateCopPerUsd: parseAmountInput(form.rate) } : {}),
+      ...(form.currency !== "COP" ? { exchangeRateCop: parseAmountInput(form.rate) } : {}),
       periodId: form.periodId ? Number(form.periodId) : undefined,
     };
 
@@ -162,6 +162,7 @@ export default function MovementForm({
           >
             <option value="COP">COP</option>
             <option value="USD">USD</option>
+            <option value="EUR">EUR</option>
           </select>
         </div>
 
@@ -182,9 +183,9 @@ export default function MovementForm({
           <p className="field-hint">Cámbiala para trasladar el movimiento.</p>
         </div>
 
-        {form.currency === "USD" && (
+        {form.currency !== "COP" && (
           <div className="field field-full">
-            <label htmlFor="movement-rate">Tasa COP por USD</label>
+            <label htmlFor="movement-rate">Tasa COP por {form.currency}</label>
             <input
               id="movement-rate"
               type="text"
@@ -208,7 +209,7 @@ export default function MovementForm({
             Cancelar
           </button>
         )}
-        {form.currency === "USD" && (
+        {form.currency !== "COP" && (
           <span className="rate-note">El equivalente en COP se calcula con 2 decimales.</span>
         )}
       </div>

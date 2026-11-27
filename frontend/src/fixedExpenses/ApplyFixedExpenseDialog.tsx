@@ -43,8 +43,8 @@ export default function ApplyFixedExpenseDialog({
       <div className="modal modal-small" role="dialog" aria-modal="true" aria-labelledby="apply-fixed-expense-title">
         <div className="modal-header">
           <div>
-            <p className="label">Gasto fijo en USD</p>
-            <h2 id="apply-fixed-expense-title">Tasa COP por USD</h2>
+            <p className="label">Gasto fijo en {fixedExpense.currency}</p>
+            <h2 id="apply-fixed-expense-title">Tasa COP por {fixedExpense.currency}</h2>
           </div>
           <button className="icon-button" type="button" aria-label="Cerrar" onClick={onCancel}>
             ×
@@ -60,7 +60,7 @@ export default function ApplyFixedExpenseDialog({
 
         <form className="movement-form" onSubmit={handleSubmit}>
           <div className="field">
-            <label htmlFor="apply-fixed-expense-rate">Tasa COP por USD</label>
+            <label htmlFor="apply-fixed-expense-rate">Tasa COP por {fixedExpense.currency}</label>
             <input
               id="apply-fixed-expense-rate"
               type="text"

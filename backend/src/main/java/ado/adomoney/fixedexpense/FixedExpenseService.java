@@ -2,7 +2,6 @@ package ado.adomoney.fixedexpense;
 
 import ado.adomoney.movement.Movement;
 import ado.adomoney.movement.MovementConversionService;
-import ado.adomoney.movement.MovementCurrency;
 import ado.adomoney.movement.MovementRepository;
 import ado.adomoney.movement.MovementResponse;
 import ado.adomoney.movement.MovementType;
@@ -106,16 +105,16 @@ public class FixedExpenseService {
     }
 
     private BigDecimal storedRate(FixedExpense fixedExpense, ApplyFixedExpenseRequest request) {
-        if (fixedExpense.getCurrency() != MovementCurrency.USD) {
+        if (!fixedExpense.getCurrency().requiresCopRate()) {
             return null;
         }
 
-        if (request.exchangeRateCopPerUsd() == null) {
+        if (request.exchangeRateCop() == null) {
             throw new IllegalArgumentException(
-                    "La tasa COP por USD es obligatoria para gastos fijos en USD");
+                    "La tasa COP es obligatoria para gastos fijos en moneda extranjera");
         }
 
-        return request.exchangeRateCopPerUsd();
+        return request.exchangeRateCop();
     }
 
     private FixedExpenseResponse toResponse(FixedExpense fixedExpense) {
@@ -134,7 +133,7 @@ public class FixedExpenseService {
                 movement.getDescription(),
                 movement.getOriginalAmount(),
                 movement.getCurrency(),
-                movement.getExchangeRateCopPerUsd(),
+                movement.getExchangeRateCop(),
                 movement.getAmountCop(),
                 movement.getPeriodId(),
                 movement.getFixedExpenseId());

@@ -10,5 +10,5 @@ public record ApplyFixedExpenseRequest(
         Long periodId,
 
         @DecimalMin(value = "0.0", inclusive = false, message = "La tasa debe ser mayor que cero")
-        BigDecimal exchangeRateCopPerUsd) {
+        BigDecimal exchangeRateCop) {
 }

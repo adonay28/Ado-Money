@@ -38,9 +38,9 @@ export default function MovementList({ movements, onEdit, onDelete }: MovementLi
               </td>
               <td>{formatDecimal(movement.originalAmount)} {movement.currency}</td>
               <td>
-                {movement.exchangeRateCopPerUsd === null
+                {movement.exchangeRateCop === null
                   ? "—"
-                  : `${formatDecimal(movement.exchangeRateCopPerUsd)} COP/USD`}
+                  : `${formatDecimal(movement.exchangeRateCop)} COP/${movement.currency}`}
               </td>
               <td className="amount-cop">{formatCop(movement.amountCop)}</td>
               <td>

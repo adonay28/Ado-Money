@@ -1,5 +1,5 @@
 export type MovementType = "EXPENSE" | "INCOME";
-export type MovementCurrency = "COP" | "USD";
+export type MovementCurrency = "COP" | "USD" | "EUR";
 
 export interface HealthResponse {
   application: string;
@@ -12,7 +12,7 @@ export interface CreateMovementRequest {
   description: string;
   originalAmount: string;
   currency: MovementCurrency;
-  exchangeRateCopPerUsd?: string;
+  exchangeRateCop?: string;
   periodId?: number;
 }
 
@@ -23,7 +23,7 @@ export interface MovementResponse {
   description: string;
   originalAmount: number;
   currency: MovementCurrency;
-  exchangeRateCopPerUsd: number | null;
+  exchangeRateCop: number | null;
   amountCop: number;
   periodId: number | null;
   fixedExpenseId: number | null;
@@ -44,7 +44,7 @@ export interface CreateFixedExpenseRequest {
 
 export interface ApplyFixedExpenseRequest {
   periodId: number;
-  exchangeRateCopPerUsd?: string;
+  exchangeRateCop?: string;
 }
 
 export interface DebtResponse {
@@ -52,7 +52,7 @@ export interface DebtResponse {
   description: string;
   originalAmount: number;
   currency: MovementCurrency;
-  exchangeRateCopPerUsd: number | null;
+  exchangeRateCop: number | null;
   amountCop: number;
 }
 
@@ -60,7 +60,7 @@ export interface CreateDebtRequest {
   description: string;
   originalAmount: string;
   currency: MovementCurrency;
-  exchangeRateCopPerUsd?: string;
+  exchangeRateCop?: string;
 }
 
 export interface PeriodResponse {

@@ -61,7 +61,7 @@ public class PlanService {
                 movement.getDescription(),
                 movement.getOriginalAmount(),
                 movement.getCurrency(),
-                movement.getExchangeRateCopPerUsd(),
+                movement.getExchangeRateCop(),
                 movement.getAmountCop(),
                 movement.getPeriodId(),
                 movement.getFixedExpenseId());

@@ -13,7 +13,7 @@ public class MovementConversionService {
     public BigDecimal toCop(
             BigDecimal originalAmount,
             MovementCurrency currency,
-            BigDecimal exchangeRateCopPerUsd) {
+            BigDecimal exchangeRateCop) {
         if (originalAmount == null) {
             throw new IllegalArgumentException("El importe es obligatorio");
         }
@@ -26,9 +26,9 @@ public class MovementConversionService {
 
         return switch (currency) {
             case COP -> originalAmount.setScale(COP_SCALE, RoundingMode.HALF_UP);
-            case USD -> {
-                validateRate(exchangeRateCopPerUsd);
-                yield originalAmount.multiply(exchangeRateCopPerUsd)
+            case USD, EUR -> {
+                validateRate(exchangeRateCop);
+                yield originalAmount.multiply(exchangeRateCop)
                         .setScale(COP_SCALE, RoundingMode.HALF_UP);
             }
         };
@@ -37,7 +37,7 @@ public class MovementConversionService {
     private void validateRate(BigDecimal rate) {
         if (rate == null || rate.compareTo(BigDecimal.ZERO) <= 0) {
             throw new IllegalArgumentException(
-                    "La tasa COP por USD es obligatoria y debe ser mayor que cero");
+                    "La tasa COP por moneda extranjera es obligatoria y debe ser mayor que cero");
         }
     }
 }

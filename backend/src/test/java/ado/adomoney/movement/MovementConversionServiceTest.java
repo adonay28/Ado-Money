@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import java.math.BigDecimal;
 
 import static ado.adomoney.movement.MovementCurrency.COP;
+import static ado.adomoney.movement.MovementCurrency.EUR;
 import static ado.adomoney.movement.MovementCurrency.USD;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -35,6 +36,22 @@ class MovementConversionServiceTest {
 
         assertEquals(0, new BigDecimal("40000.00").compareTo(result));
         assertEquals(2, result.scale());
+    }
+
+    @Test
+    void eurEquivalentUsesTheCapturedRateAndRoundsHalfUp() {
+        BigDecimal result = service.toCop(new BigDecimal("2"), EUR, new BigDecimal("4500.555"));
+
+        assertEquals(0, new BigDecimal("9001.11").compareTo(result));
+        assertEquals(2, result.scale());
+    }
+
+    @Test
+    void eurRequiresAPositiveRate() {
+        assertThrows(IllegalArgumentException.class,
+                () -> service.toCop(new BigDecimal("10"), EUR, null));
+        assertThrows(IllegalArgumentException.class,
+                () -> service.toCop(new BigDecimal("10"), EUR, BigDecimal.ZERO));
     }
 
     @Test

@@ -21,12 +21,13 @@ public record CreateDebtRequest(
         MovementCurrency currency,
 
         @DecimalMin(value = "0.0", inclusive = false, message = "La tasa debe ser mayor que cero")
-        BigDecimal exchangeRateCopPerUsd) {
+        BigDecimal exchangeRateCop) {
 
     @JsonIgnore
-    @AssertTrue(message = "La tasa COP por USD es obligatoria para deudas en USD")
+    @AssertTrue(message = "La tasa COP es obligatoria para deudas en moneda extranjera")
     public boolean isExchangeRateValidForCurrency() {
-        return currency != MovementCurrency.USD
-                || (exchangeRateCopPerUsd != null && exchangeRateCopPerUsd.compareTo(BigDecimal.ZERO) > 0);
+        return currency == null
+                || !currency.requiresCopRate()
+                || (exchangeRateCop != null && exchangeRateCop.compareTo(BigDecimal.ZERO) > 0);
     }
 }

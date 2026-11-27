@@ -59,7 +59,7 @@ class DebtControllerTest {
                 .andExpect(jsonPath("$.currency").value("COP"));
 
         Map<String, Object> usdPayload = payload("Préstamo", "500", "USD");
-        usdPayload.put("exchangeRateCopPerUsd", "4000");
+        usdPayload.put("exchangeRateCop", "4000");
 
         mockMvc.perform(post("/api/debts")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -108,14 +108,14 @@ class DebtControllerTest {
                         .content(objectMapper.writeValueAsString(
                                 payload("Tarjeta", "1500000.005", "COP"))))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.exchangeRateCopPerUsd").value(nullValue()))
+                .andExpect(jsonPath("$.exchangeRateCop").value(nullValue()))
                 .andExpect(jsonPath("$.amountCop").value(1500000.01));
     }
 
     @Test
     void storesUsdDebtWithCapturedRate() throws Exception {
         Map<String, Object> payload = payload("Préstamo", "30", "USD");
-        payload.put("exchangeRateCopPerUsd", "4000.555");
+        payload.put("exchangeRateCop", "4000.555");
 
         mockMvc.perform(post("/api/debts")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -123,8 +123,32 @@ class DebtControllerTest {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.originalAmount").value(30))
                 .andExpect(jsonPath("$.currency").value("USD"))
-                .andExpect(jsonPath("$.exchangeRateCopPerUsd").value(4000.555))
+                .andExpect(jsonPath("$.exchangeRateCop").value(4000.555))
                 .andExpect(jsonPath("$.amountCop").value(120016.65));
+    }
+
+    @Test
+    void storesEurDebtWithCapturedRate() throws Exception {
+        Map<String, Object> payload = payload("Préstamo", "30", "EUR");
+        payload.put("exchangeRateCop", "4500.555");
+
+        mockMvc.perform(post("/api/debts")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(payload)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.originalAmount").value(30))
+                .andExpect(jsonPath("$.currency").value("EUR"))
+                .andExpect(jsonPath("$.exchangeRateCop").value(4500.555))
+                .andExpect(jsonPath("$.amountCop").value(135016.65));
+    }
+
+    @Test
+    void rejectsEurDebtWithoutRate() throws Exception {
+        mockMvc.perform(post("/api/debts")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(payload("Préstamo", "30", "EUR"))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.details[*]", hasItem(containsString("tasa"))));
     }
 
     @Test
@@ -146,7 +170,7 @@ class DebtControllerTest {
                 new BigDecimal("10.00")));
 
         Map<String, Object> payload = payload("Préstamo", "20", "USD");
-        payload.put("exchangeRateCopPerUsd", "4000");
+        payload.put("exchangeRateCop", "4000");
 
         mockMvc.perform(put("/api/debts/" + debt.getId())
                         .contentType(MediaType.APPLICATION_JSON)
@@ -156,7 +180,7 @@ class DebtControllerTest {
                 .andExpect(jsonPath("$.description").value("Préstamo"))
                 .andExpect(jsonPath("$.originalAmount").value(20))
                 .andExpect(jsonPath("$.currency").value("USD"))
-                .andExpect(jsonPath("$.exchangeRateCopPerUsd").value(4000))
+                .andExpect(jsonPath("$.exchangeRateCop").value(4000))
                 .andExpect(jsonPath("$.amountCop").value(80000));
     }
 

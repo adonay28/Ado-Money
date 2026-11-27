@@ -19,6 +19,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 import static ado.adomoney.movement.MovementCurrency.COP;
+import static ado.adomoney.movement.MovementCurrency.EUR;
 import static ado.adomoney.movement.MovementCurrency.USD;
 import ado.adomoney.period.Period;
 import ado.adomoney.period.PeriodRepository;
@@ -91,7 +92,7 @@ class MovementControllerTest {
                 .andExpect(jsonPath("$.type").value("EXPENSE"))
                 .andExpect(jsonPath("$.originalAmount").value(100.005))
                 .andExpect(jsonPath("$.currency").value("COP"))
-                .andExpect(jsonPath("$.exchangeRateCopPerUsd").value(nullValue()))
+                .andExpect(jsonPath("$.exchangeRateCop").value(nullValue()))
                 .andExpect(jsonPath("$.amountCop").value(100.01));
     }
 
@@ -107,8 +108,35 @@ class MovementControllerTest {
                 .andExpect(jsonPath("$.type").value(type.name()))
                 .andExpect(jsonPath("$.originalAmount").value(2))
                 .andExpect(jsonPath("$.currency").value("USD"))
-                .andExpect(jsonPath("$.exchangeRateCopPerUsd").value(4000.555))
+                .andExpect(jsonPath("$.exchangeRateCop").value(4000.555))
                 .andExpect(jsonPath("$.amountCop").value(8001.11));
+    }
+
+    @ParameterizedTest
+    @EnumSource(MovementType.class)
+    void createsEurMovementForBothExpensesAndIncomes(MovementType type) throws Exception {
+        Map<String, Object> payload = payload(type, "2", EUR, "4500.555");
+
+        mockMvc.perform(post("/api/movements")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(payload)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.type").value(type.name()))
+                .andExpect(jsonPath("$.originalAmount").value(2))
+                .andExpect(jsonPath("$.currency").value("EUR"))
+                .andExpect(jsonPath("$.exchangeRateCop").value(4500.555))
+                .andExpect(jsonPath("$.amountCop").value(9001.11));
+    }
+
+    @Test
+    void rejectsEurMovementWithoutRate() throws Exception {
+        Map<String, Object> payload = payload(EXPENSE, "10", EUR, null);
+
+        mockMvc.perform(post("/api/movements")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(payload)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.details[*]", hasItem(containsString("tasa"))));
     }
 
     @Test
@@ -150,7 +178,7 @@ class MovementControllerTest {
         payload.put("description", "Pago freelance");
         payload.put("originalAmount", "2");
         payload.put("currency", "USD");
-        payload.put("exchangeRateCopPerUsd", "4000.555");
+        payload.put("exchangeRateCop", "4000.555");
 
         mockMvc.perform(put("/api/movements/" + movement.getId())
                         .contentType(MediaType.APPLICATION_JSON)
@@ -160,7 +188,7 @@ class MovementControllerTest {
                 .andExpect(jsonPath("$.type").value("INCOME"))
                 .andExpect(jsonPath("$.description").value("Pago freelance"))
                 .andExpect(jsonPath("$.originalAmount").value(2))
-                .andExpect(jsonPath("$.exchangeRateCopPerUsd").value(4000.555))
+                .andExpect(jsonPath("$.exchangeRateCop").value(4000.555))
                 .andExpect(jsonPath("$.amountCop").value(8001.11));
     }
 
@@ -237,7 +265,7 @@ class MovementControllerTest {
         payload.put("originalAmount", amount);
         payload.put("currency", currency.name());
         if (rate != null) {
-            payload.put("exchangeRateCopPerUsd", rate);
+            payload.put("exchangeRateCop", rate);
         }
         return payload;
     }

@@ -9,6 +9,6 @@ public record DebtResponse(
         String description,
         BigDecimal originalAmount,
         MovementCurrency currency,
-        BigDecimal exchangeRateCopPerUsd,
+        BigDecimal exchangeRateCop,
         BigDecimal amountCop) {
 }

@@ -37,8 +37,9 @@ public class Movement {
     @Column(name = "currency", nullable = false, length = 10)
     private MovementCurrency currency;
 
+    // Nombre histórico de la columna: guarda la tasa COP de USD o EUR.
     @Column(name = "exchange_rate_cop_per_usd", precision = 38, scale = 18)
-    private BigDecimal exchangeRateCopPerUsd;
+    private BigDecimal exchangeRateCop;
 
     @Column(name = "amount_cop", nullable = false, precision = 38, scale = 2)
     private BigDecimal amountCop;
@@ -58,7 +59,7 @@ public class Movement {
             String description,
             BigDecimal originalAmount,
             MovementCurrency currency,
-            BigDecimal exchangeRateCopPerUsd,
+            BigDecimal exchangeRateCop,
             BigDecimal amountCop,
             Long periodId) {
         this.type = type;
@@ -66,7 +67,7 @@ public class Movement {
         this.description = description;
         this.originalAmount = originalAmount;
         this.currency = currency;
-        this.exchangeRateCopPerUsd = exchangeRateCopPerUsd;
+        this.exchangeRateCop = exchangeRateCop;
         this.amountCop = amountCop;
         this.periodId = periodId;
     }
@@ -95,8 +96,8 @@ public class Movement {
         return currency;
     }
 
-    public BigDecimal getExchangeRateCopPerUsd() {
-        return exchangeRateCopPerUsd;
+    public BigDecimal getExchangeRateCop() {
+        return exchangeRateCop;
     }
 
     public BigDecimal getAmountCop() {
@@ -121,7 +122,7 @@ public class Movement {
             String description,
             BigDecimal originalAmount,
             MovementCurrency currency,
-            BigDecimal exchangeRateCopPerUsd,
+            BigDecimal exchangeRateCop,
             BigDecimal amountCop,
             Long periodId) {
         this.type = type;
@@ -129,7 +130,7 @@ public class Movement {
         this.description = description;
         this.originalAmount = originalAmount;
         this.currency = currency;
-        this.exchangeRateCopPerUsd = exchangeRateCopPerUsd;
+        this.exchangeRateCop = exchangeRateCop;
         this.amountCop = amountCop;
         this.periodId = periodId;
     }

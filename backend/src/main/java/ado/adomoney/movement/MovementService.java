@@ -87,12 +87,12 @@ public class MovementService {
         return conversionService.toCop(
                 request.originalAmount(),
                 request.currency(),
-                request.exchangeRateCopPerUsd());
+                request.exchangeRateCop());
     }
 
     private BigDecimal storedRate(CreateMovementRequest request) {
-        return request.currency() == MovementCurrency.USD
-                ? request.exchangeRateCopPerUsd()
+        return request.currency().requiresCopRate()
+                ? request.exchangeRateCop()
                 : null;
     }
 
@@ -104,7 +104,7 @@ public class MovementService {
                 movement.getDescription(),
                 movement.getOriginalAmount(),
                 movement.getCurrency(),
-                movement.getExchangeRateCopPerUsd(),
+                movement.getExchangeRateCop(),
                 movement.getAmountCop(),
                 movement.getPeriodId(),
                 movement.getFixedExpenseId());

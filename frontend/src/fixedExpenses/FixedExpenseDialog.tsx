@@ -120,13 +120,14 @@ export default function FixedExpenseDialog({ fixedExpense, onClose, onSaved }: F
               >
                 <option value="COP">COP</option>
                 <option value="USD">USD</option>
+                <option value="EUR">EUR</option>
               </select>
             </div>
           </div>
 
-          {currency === "USD" && (
+          {currency !== "COP" && (
             <p className="field-hint">
-              La tasa COP por USD se pedirá al asignar este gasto a una quincena.
+              La tasa COP por {currency} se pedirá al asignar este gasto a una quincena.
             </p>
           )}
 

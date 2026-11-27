@@ -10,7 +10,7 @@ public record MovementResponse(
         String description,
         BigDecimal originalAmount,
         MovementCurrency currency,
-        BigDecimal exchangeRateCopPerUsd,
+        BigDecimal exchangeRateCop,
         BigDecimal amountCop,
         Long periodId,
         Long fixedExpenseId) {
