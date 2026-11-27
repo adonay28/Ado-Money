@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { deleteFixedExpense, type FixedExpenseResponse } from "../api";
+import ConfirmDialog from "../ConfirmDialog";
 import { formatDecimal } from "../format";
 import FixedExpenseDialog from "./FixedExpenseDialog";
 
@@ -22,8 +23,9 @@ export default function FixedExpensesPanel({
 }: FixedExpensesPanelProps) {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState<FixedExpenseResponse | undefined>(undefined);
-  const [error, setError] = useState("");
-  const [deletingId, setDeletingId] = useState<number | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<FixedExpenseResponse | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
 
   function openCreate(): void {
     setEditing(undefined);
@@ -35,20 +37,26 @@ export default function FixedExpensesPanel({
     setDialogOpen(true);
   }
 
-  function handleDelete(fixedExpense: FixedExpenseResponse): void {
-    if (!window.confirm(`¿Eliminar el gasto fijo "${fixedExpense.description}"?`)) return;
+  function requestDelete(fixedExpense: FixedExpenseResponse): void {
+    setDeleteError("");
+    setPendingDelete(fixedExpense);
+  }
 
-    setError("");
-    setDeletingId(fixedExpense.id);
-    deleteFixedExpense(fixedExpense.id)
+  function confirmDelete(): void {
+    if (!pendingDelete) return;
+
+    setDeleting(true);
+    setDeleteError("");
+    deleteFixedExpense(pendingDelete.id)
       .then(() => {
+        setPendingDelete(null);
         onChanged();
         onNotify("Gasto fijo eliminado correctamente");
       })
       .catch((cause: unknown) => {
-        setError(cause instanceof Error ? cause.message : "No se pudo eliminar el gasto fijo");
+        setDeleteError(cause instanceof Error ? cause.message : "No se pudo eliminar el gasto fijo");
       })
-      .finally(() => setDeletingId(null));
+      .finally(() => setDeleting(false));
   }
 
   return (
@@ -75,13 +83,12 @@ export default function FixedExpensesPanel({
         <ul className="fixed-expenses-list">
           {fixedExpenses.map((fixedExpense) => {
             const applied = appliedIds.has(fixedExpense.id);
-            const deleting = deletingId === fixedExpense.id;
 
             return (
               <li
                 key={fixedExpense.id}
-                className={`fixed-expense-card${applied ? " applied" : ""}${deleting ? " deleting" : ""}`}
-                draggable={!deleting}
+                className="fixed-expense-card"
+                draggable
                 onDragStart={(event) => {
                   event.dataTransfer.setData(
                     "application/x-fixed-expense-id",
@@ -98,13 +105,11 @@ export default function FixedExpensesPanel({
                   </span>
                 </div>
 
-                {applied && <span className="badge applied">Asignado</span>}
-
                 <div className="fixed-expense-actions">
                   <button
                     className="link-button"
                     type="button"
-                    disabled={!canApply || applied || deleting}
+                    disabled={!canApply || applied}
                     title={
                       !canApply
                         ? "Crea o selecciona una quincena primero"
@@ -119,7 +124,6 @@ export default function FixedExpensesPanel({
                   <button
                     className="link-button"
                     type="button"
-                    disabled={deleting}
                     onClick={() => openEdit(fixedExpense)}
                   >
                     Editar
@@ -127,10 +131,9 @@ export default function FixedExpensesPanel({
                   <button
                     className="link-button danger"
                     type="button"
-                    disabled={deleting}
-                    onClick={() => handleDelete(fixedExpense)}
+                    onClick={() => requestDelete(fixedExpense)}
                   >
-                    {deleting ? "Eliminando…" : "Eliminar"}
+                    Eliminar
                   </button>
                 </div>
               </li>
@@ -138,8 +141,6 @@ export default function FixedExpensesPanel({
           })}
         </ul>
       )}
-
-      {error && <p className="form-error" role="alert">{error}</p>}
 
       {dialogOpen && (
         <FixedExpenseDialog
@@ -149,6 +150,23 @@ export default function FixedExpensesPanel({
             onChanged();
             onNotify(message);
           }}
+        />
+      )}
+
+      {pendingDelete && (
+        <ConfirmDialog
+          title="Eliminar gasto fijo"
+          message={`¿Eliminar el gasto fijo «${pendingDelete.description}»? Los movimientos ya asignados no se eliminarán.`}
+          confirmLabel="Eliminar"
+          danger
+          busy={deleting}
+          error={deleteError}
+          onCancel={() => {
+            if (deleting) return;
+            setPendingDelete(null);
+            setDeleteError("");
+          }}
+          onConfirm={confirmDelete}
         />
       )}
     </aside>

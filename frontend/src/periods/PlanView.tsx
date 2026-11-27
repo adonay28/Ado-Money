@@ -10,6 +10,7 @@ import {
 } from "../api";
 import ApplyFixedExpenseDialog from "../fixedExpenses/ApplyFixedExpenseDialog";
 import FixedExpensesPanel from "../fixedExpenses/FixedExpensesPanel";
+import ConfirmDialog from "../ConfirmDialog";
 import MovementDialog from "../movements/MovementDialog";
 import MovementList from "../movements/MovementList";
 import { formatCop, parseAmountInput } from "../format";
@@ -43,6 +44,9 @@ export default function PlanView({
 }: PlanViewProps) {
   const [dialog, setDialog] = useState<DialogState | null>(null);
   const [actionError, setActionError] = useState("");
+  const [pendingDelete, setPendingDelete] = useState<MovementResponse | null>(null);
+  const [deleteError, setDeleteError] = useState("");
+  const [deletingMovement, setDeletingMovement] = useState(false);
   const [dragActive, setDragActive] = useState(false);
   const [applyDialog, setApplyDialog] = useState<FixedExpenseResponse | null>(null);
   const [applyError, setApplyError] = useState("");
@@ -55,17 +59,25 @@ export default function PlanView({
   );
 
   function handleDelete(movement: MovementResponse): void {
-    if (!window.confirm(`¿Eliminar el movimiento "${movement.description}"?`)) return;
+    setDeleteError("");
+    setPendingDelete(movement);
+  }
 
-    setActionError("");
-    deleteMovement(movement.id)
+  function confirmDelete(): void {
+    if (!pendingDelete) return;
+
+    setDeletingMovement(true);
+    setDeleteError("");
+    deleteMovement(pendingDelete.id)
       .then(() => {
+        setPendingDelete(null);
         onMovementCreated();
         onNotify("Movimiento eliminado correctamente");
       })
       .catch((cause: unknown) => {
-        setActionError(cause instanceof Error ? cause.message : "No se pudo eliminar el movimiento");
-      });
+        setDeleteError(cause instanceof Error ? cause.message : "No se pudo eliminar el movimiento");
+      })
+      .finally(() => setDeletingMovement(false));
   }
 
   function submitApply(
@@ -255,6 +267,23 @@ export default function PlanView({
             setApplyError("");
           }}
           onSubmit={(rate) => submitApply(applyDialog, rate, true)}
+        />
+      )}
+
+      {pendingDelete && (
+        <ConfirmDialog
+          title="Eliminar movimiento"
+          message={`¿Eliminar el movimiento «${pendingDelete.description}»?`}
+          confirmLabel="Eliminar"
+          danger
+          busy={deletingMovement}
+          error={deleteError}
+          onCancel={() => {
+            if (deletingMovement) return;
+            setPendingDelete(null);
+            setDeleteError("");
+          }}
+          onConfirm={confirmDelete}
         />
       )}
     </div>

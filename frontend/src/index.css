@@ -545,15 +545,6 @@ th {
   cursor: grabbing;
 }
 
-.fixed-expense-card.applied {
-  border-color: rgba(143, 191, 136, 0.55);
-}
-
-.fixed-expense-card.deleting {
-  opacity: 0.6;
-  cursor: wait;
-}
-
 .fixed-expense-info {
   display: flex;
   flex-direction: column;
@@ -571,12 +562,6 @@ th {
   font-variant-numeric: tabular-nums;
 }
 
-.badge.applied {
-  justify-self: start;
-  background: rgba(143, 191, 136, 0.18);
-  color: #a8d3a2;
-}
-
 .fixed-expense-actions {
   display: flex;
   flex-wrap: wrap;
@@ -591,6 +576,17 @@ th {
 
 .modal-small {
   width: min(460px, 100%);
+}
+
+.confirm-message {
+  margin: 0 0 1.25rem;
+  color: #d6cec1;
+  line-height: 1.55;
+}
+
+.button.danger {
+  background: #d98080;
+  color: #171512;
 }
 
 .apply-summary {
