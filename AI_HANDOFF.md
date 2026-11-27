@@ -82,8 +82,9 @@ Valores temporales del scaffold que no son decisiones de negocio:
 - Lista de movimientos de la quincena con acciones de editar y eliminar; la eliminación pide confirmación en un popup con el estilo de la app.
 - Confirmaciones de eliminación con un diálogo reutilizable, sin usar los `confirm` nativos del navegador.
 - Panel lateral de gastos fijos repetibles con alta, edición y eliminación.
-- Asignación a la quincena visible arrastrando la tarjeta al panel de planificación o pulsando «Agregar».
-- Botón «Agregar» deshabilitado cuando el gasto fijo ya está en la quincena visible.
+- Acciones de editar y eliminar con iconos y etiquetas accesibles.
+- Asignación a la quincena visible arrastrando la tarjeta al panel de planificación o pulsando «Agregar a planificación actual».
+- Botón «Agregar a planificación actual» deshabilitado cuando el gasto fijo ya está en la quincena visible.
 - Diálogo de tasa COP por USD al asignar un gasto fijo en USD.
 - La pantalla initial se centra en la planificación; se retiraron las tarjetas informativas del pie.
 - Notificación breve de éxito al crear o editar movimientos, eliminar movimientos, crear quincenas y asignar gastos fijos.
@@ -213,9 +214,9 @@ Notas de implementación: el alta pide solo `startDate` y calcula `endDate = sta
 - [x] Implementar `FixedExpense` con descripción, importe y moneda.
 - [x] Exponer listado, alta, edición y eliminación de gastos fijos.
 - [x] Mostrar los gastos fijos en un panel lateral.
-- [x] Asignar un gasto fijo a la quincena visible arrastrándolo o con el botón «Agregar»; se crea un movimiento de gasto enlazado.
+- [x] Asignar un gasto fijo a la quincena visible arrastrándolo o con el botón «Agregar a planificación actual»; se crea un movimiento de gasto enlazado.
 - [x] Pedir la tasa COP por USD al asignar un gasto fijo en USD.
-- [x] Evitar duplicados del mismo gasto fijo en una quincena deshabilitando «Agregar».
+- [x] Evitar duplicados del mismo gasto fijo en una quincena deshabilitando «Agregar a planificación actual».
 - [ ] Frecuencia configurable y generación automática de gastos fijos.
 - [ ] Desactivación lógica (activo/inactivo) de gastos fijos.
 

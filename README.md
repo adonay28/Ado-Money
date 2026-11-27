@@ -18,7 +18,7 @@ Scaffold inicial creado y verificado el 2026-11-25, ampliado el mismo día con e
 - Edición y eliminación de movimientos desde la tabla de la quincena.
 - Traslado de movimientos entre quincenas desde el selector del popup de edición.
 - Gastos fijos repetibles configurables desde un panel lateral.
-- Asignación de un gasto fijo a la quincena visible arrastrándolo o pulsando «Agregar».
+- Asignación de un gasto fijo a la quincena visible arrastrándolo o pulsando «Agregar a planificación actual».
 - Tasa COP por USD capturada al asignar un gasto fijo en USD; no se guarda en la plantilla.
 - Protección contra asignar dos veces el mismo gasto fijo en una quincena.
 - Notificación breve de éxito al crear, editar o eliminar movimientos, crear quincenas y asignar gastos fijos.
@@ -57,7 +57,7 @@ La app no consulta tipos de cambio externos ni crea periodos futuros automática
 4. Los totales y las planificaciones se expresan en COP.
 5. El primer periodo abarca 14 días desde el 2026-11-27.
 6. Cada planificación posterior debe ser creada manualmente por el usuario y asociada a la siguiente quincena.
-7. Los gastos fijos se configuran una vez en un panel lateral y se asignan manualmente a cada quincena arrastrándolos o con «Agregar». La frecuencia automática todavía no está implementada.
+7. Los gastos fijos se configuran una vez en un panel lateral y se asignan manualmente a cada quincena arrastrándolos o con «Agregar a planificación actual». La frecuencia automática todavía no está implementada.
 8. La v1 se centra en ingresos manuales; no se asumen ingresos recurrentes hasta confirmarlos.
 
 ## Arquitectura

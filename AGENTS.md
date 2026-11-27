@@ -120,7 +120,7 @@ Implementado:
 - `GET/POST /api/periods`, `GET /api/periods/initial` y `GET /api/plan?periodId=...`.
 - Frontend con menú horizontal de quincenas, vista de planificación, popups para ingresos y gastos, edición, eliminación y traslado de movimientos entre quincenas.
 - Gastos fijos repetibles: alta, edición, eliminación y panel lateral.
-- Asignación de un gasto fijo a la quincena visible arrastrándolo o con «Agregar»; se crea un movimiento de gasto enlazado.
+- Asignación de un gasto fijo a la quincena visible arrastrándolo o con «Agregar a planificación actual»; se crea un movimiento de gasto enlazado.
 - Tasa COP por USD solicitada al asignar un gasto fijo en USD y bloqueo de duplicados por quincena.
 - Tests de contexto, salud, conversión, validación, movimientos, periodos, planes y gastos fijos.
 

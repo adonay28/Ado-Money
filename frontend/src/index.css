@@ -545,6 +545,13 @@ th {
   cursor: grabbing;
 }
 
+.fixed-expense-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+
 .fixed-expense-info {
   display: flex;
   flex-direction: column;
@@ -564,11 +571,44 @@ th {
 
 .fixed-expense-actions {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.65rem;
+  flex: 0 0 auto;
+  gap: 0.2rem;
 }
 
-.fixed-expense-actions .link-button:disabled {
+.icon-action {
+  display: grid;
+  place-items: center;
+  width: 1.9rem;
+  height: 1.9rem;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: #b9b0a3;
+  cursor: pointer;
+}
+
+.icon-action:hover {
+  border-color: #4a4035;
+  background: #2a251f;
+  color: #f5f1e8;
+}
+
+.icon-action.danger {
+  color: #f0a3a3;
+}
+
+.icon-action.danger:hover {
+  border-color: rgba(240, 163, 163, 0.45);
+  background: rgba(240, 163, 163, 0.1);
+}
+
+.fixed-expense-assign {
+  justify-self: start;
+  text-align: left;
+}
+
+.fixed-expense-assign:disabled {
   color: #6f675e;
   cursor: not-allowed;
   text-decoration: none;

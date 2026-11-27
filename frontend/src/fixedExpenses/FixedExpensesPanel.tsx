@@ -72,7 +72,7 @@ export default function FixedExpensesPanel({
       </div>
 
       <p className="fixed-expenses-hint">
-        Arrastra un gasto a la quincena visible o pulsa «Agregar».
+        Arrastra un gasto a la quincena visible o pulsa «Agregar a planificación actual».
       </p>
 
       {fixedExpenses.length === 0 ? (
@@ -98,44 +98,51 @@ export default function FixedExpensesPanel({
                   event.dataTransfer.effectAllowed = "copy";
                 }}
               >
-                <div className="fixed-expense-info">
-                  <strong>{fixedExpense.description}</strong>
-                  <span>
-                    {formatDecimal(fixedExpense.originalAmount)} {fixedExpense.currency}
-                  </span>
+                <div className="fixed-expense-top">
+                  <div className="fixed-expense-info">
+                    <strong>{fixedExpense.description}</strong>
+                    <span>
+                      {formatDecimal(fixedExpense.originalAmount)} {fixedExpense.currency}
+                    </span>
+                  </div>
+
+                  <div className="fixed-expense-actions">
+                    <button
+                      className="icon-action"
+                      type="button"
+                      title="Editar"
+                      aria-label={`Editar ${fixedExpense.description}`}
+                      onClick={() => openEdit(fixedExpense)}
+                    >
+                      <PencilIcon />
+                    </button>
+                    <button
+                      className="icon-action danger"
+                      type="button"
+                      title="Eliminar"
+                      aria-label={`Eliminar ${fixedExpense.description}`}
+                      onClick={() => requestDelete(fixedExpense)}
+                    >
+                      <TrashIcon />
+                    </button>
+                  </div>
                 </div>
 
-                <div className="fixed-expense-actions">
-                  <button
-                    className="link-button"
-                    type="button"
-                    disabled={!canApply || applied}
-                    title={
-                      !canApply
-                        ? "Crea o selecciona una quincena primero"
-                        : applied
-                          ? "Ya está asignado a esta quincena"
-                          : "Asignar a la quincena visible"
-                    }
-                    onClick={() => onApply(fixedExpense)}
-                  >
-                    Agregar
-                  </button>
-                  <button
-                    className="link-button"
-                    type="button"
-                    onClick={() => openEdit(fixedExpense)}
-                  >
-                    Editar
-                  </button>
-                  <button
-                    className="link-button danger"
-                    type="button"
-                    onClick={() => requestDelete(fixedExpense)}
-                  >
-                    Eliminar
-                  </button>
-                </div>
+                <button
+                  className="link-button fixed-expense-assign"
+                  type="button"
+                  disabled={!canApply || applied}
+                  title={
+                    !canApply
+                      ? "Crea o selecciona una quincena primero"
+                      : applied
+                        ? "Ya está asignado a esta quincena"
+                        : "Agregar a la planificación actual"
+                  }
+                  onClick={() => onApply(fixedExpense)}
+                >
+                  Agregar a planificación actual
+                </button>
               </li>
             );
           })}
@@ -170,5 +177,46 @@ export default function FixedExpensesPanel({
         />
       )}
     </aside>
+  );
+}
+
+function PencilIcon() {
+  return (
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M12 20h9" />
+      <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" />
+    </svg>
+  );
+}
+
+function TrashIcon() {
+  return (
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M3 6h18" />
+      <path d="M8 6V4h8v2" />
+      <path d="M19 6l-1 14H6L5 6" />
+      <path d="M10 11v6" />
+      <path d="M14 11v6" />
+    </svg>
   );
 }
