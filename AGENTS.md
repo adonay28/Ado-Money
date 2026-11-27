@@ -182,6 +182,8 @@ Reglas:
 6. Actualiza `AI_HANDOFF.md` si cambian decisiones o el plan.
 7. Actualiza Graphify solo si el usuario lo pide explícitamente.
 8. Haz un commit después de cada cambio funcional verificado. No hagas push ni cambies remotes sin petición.
+9. **Al terminar la tarea, deja la app ejecutándose localmente** para que puedas probar el resultado y pedir cambios sin tener que arrancarla tú. Arranca `./dev.sh` en segundo plano (por ejemplo `nohup ./dev.sh > dev-run.log 2>&1 &`, o una shell en background) y no lo detengas al finalizar. Si `8080` o `5173` están ocupados, **elige otros puertos libres** sin detener los procesos existentes: usa `ADO_MONEY_PORT` para el backend, arranca Vite con `npm run dev -- --port <puerto libre> --strictPort` y apunta el proxy de `/api` en `frontend/vite.config.ts` a ese mismo puerto del backend. Verifica `curl -fsS http://localhost:<puerto backend>/api/health` y reporta las URLs reales del frontend y del backend.
+10. **No hagas merge a `main` ni cierres el worktree sin petición explícita.** Tú decides si el feature se integra después de probar la versión local; hasta entonces conserva la rama, los cambios y los procesos en ejecución.
 
 ## 8. Decisiones pendientes
 
