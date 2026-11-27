@@ -14,6 +14,11 @@ if ! command -v java >/dev/null 2>&1; then
   exit 1
 fi
 
+if lsof -nP -iTCP:8080 -sTCP:LISTEN >/dev/null 2>&1; then
+  echo "El puerto 8080 ya está en uso. Detén el proceso que lo ocupa y vuelve a intentarlo." >&2
+  exit 1
+fi
+
 mkdir -p "$ROOT/backend/data"
 
 JAR="$ROOT/backend/target/ado-money-0.1.0.jar"
@@ -22,27 +27,60 @@ echo "→ Compilando backend…"
 (cd "$ROOT/backend" && mvn -q -B -DskipTests package)
 
 echo "→ Backend en http://localhost:8080"
-java -jar "$JAR" >"$ROOT/backend/dev.log" 2>&1 &
+ADO_MONEY_DB="$ROOT/backend/data/ado-money.db" java -jar "$JAR" >"$ROOT/backend/dev.log" 2>&1 &
 BACKEND_PID=$!
 
+FRONTEND_PORT=5173
+while lsof -nP -iTCP:"$FRONTEND_PORT" -sTCP:LISTEN >/dev/null 2>&1; do
+  FRONTEND_PORT=$((FRONTEND_PORT + 1))
+done
+
+CLEANED_UP=0
 cleanup() {
+  if [ "$CLEANED_UP" -eq 1 ]; then
+    return
+  fi
+  CLEANED_UP=1
+
   echo
   echo "→ Deteniendo…"
-  kill "$BACKEND_PID" 2>/dev/null || true
   if [ -n "${FRONTEND_PID:-}" ]; then
     kill "$FRONTEND_PID" 2>/dev/null || true
   fi
+  if [ -n "${FRONTEND_PORT:-}" ]; then
+    lsof -ti tcp:"$FRONTEND_PORT" -sTCP:LISTEN 2>/dev/null | xargs kill 2>/dev/null || true
+  fi
+  kill "$BACKEND_PID" 2>/dev/null || true
   wait 2>/dev/null || true
 }
 trap cleanup EXIT INT TERM
+
+# Espera breve para detectar fallos de arranque del backend.
+for _ in $(seq 1 40); do
+  if curl -fsS http://localhost:8080/api/health >/dev/null 2>&1; then
+    break
+  fi
+  if ! kill -0 "$BACKEND_PID" 2>/dev/null; then
+    echo "→ El backend no pudo iniciar. Últimas líneas de backend/dev.log:" >&2
+    tail -n 25 "$ROOT/backend/dev.log" >&2
+    exit 1
+  fi
+  sleep 0.5
+done
+
+if ! curl -fsS http://localhost:8080/api/health >/dev/null 2>&1; then
+  echo "→ El backend no respondió en 20 segundos. Últimas líneas de backend/dev.log:" >&2
+  tail -n 25 "$ROOT/backend/dev.log" >&2
+  exit 1
+fi
 
 if [ ! -d "$ROOT/frontend/node_modules" ]; then
   echo "→ Instalando dependencias del frontend…"
   (cd "$ROOT/frontend" && npm install)
 fi
 
-echo "→ Frontend en http://localhost:5173"
-(cd "$ROOT/frontend" && npm run dev -- --port 5173) &
+echo "→ Frontend en http://localhost:$FRONTEND_PORT"
+(cd "$ROOT/frontend" && npm run dev -- --port "$FRONTEND_PORT" --strictPort) &
 FRONTEND_PID=$!
 
 # bash 3.2 (el de macOS) no tiene `wait -n`: esperamos a ambos procesos.
