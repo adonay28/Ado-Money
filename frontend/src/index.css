@@ -144,6 +144,61 @@ h2 {
   line-height: 1.55;
 }
 
+.screen-nav {
+  display: flex;
+  gap: 0.5rem;
+  margin: 1.75rem 0 1.25rem;
+  padding: 0.35rem;
+  border: 1px solid #373029;
+  border-radius: 12px;
+  background: rgba(31, 27, 23, 0.82);
+}
+
+.screen-tab {
+  flex: 1;
+  padding: 0.7rem 1rem;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: transparent;
+  color: #b9b0a3;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.screen-tab:hover {
+  color: #f5f1e8;
+}
+
+.screen-tab.selected {
+  border-color: #4a4035;
+  background: #2b2520;
+  color: #f5f1e8;
+}
+
+.panel-hint {
+  margin: 0 0 1.25rem;
+  color: #b9b0a3;
+  line-height: 1.55;
+}
+
+.debts-total {
+  margin-bottom: 1.5rem;
+  padding: 1rem 1.1rem;
+  border: 1px solid #373029;
+  border-radius: 12px;
+  background: rgba(26, 23, 20, 0.75);
+}
+
+.debts-total h3 {
+  margin: 0;
+  font-size: 1.5rem;
+  font-variant-numeric: tabular-nums;
+}
+
+tr.deleting {
+  opacity: 0.6;
+}
+
 .movement-form {
   padding-top: 1.25rem;
   border-top: 1px solid #373029;

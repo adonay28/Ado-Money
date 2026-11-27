@@ -30,6 +30,7 @@ Documentos de referencia:
 - No crear periodos automáticamente.
 - El primer periodo inicia el **2026-11-27**, dura 14 días y normalmente empieza en viernes.
 - Los gastos fijos y su frecuencia se configuran en la app.
+- Las deudas se guardan con descripción, importe y moneda; en USD su tasa COP por USD se captura al registrar la deuda (decisión confirmada el 2026-11-27).
 - Los ingresos se registran manualmente.
 - No leer ni escribir la bóveda de Obsidian desde la app.
 
@@ -122,7 +123,10 @@ Implementado:
 - Gastos fijos repetibles: alta, edición, eliminación y panel lateral.
 - Asignación de un gasto fijo a la quincena visible arrastrándolo o con «Agregar a planificación actual»; se crea un movimiento de gasto enlazado.
 - Tasa COP por USD solicitada al asignar un gasto fijo en USD y bloqueo de duplicados por quincena.
-- Tests de contexto, salud, conversión, validación, movimientos, periodos, planes y gastos fijos.
+- Menú de secciones para alternar entre planificación y deudas.
+- Deudas persistidas en SQLite: `GET/POST /api/debts` y `PUT/DELETE /api/debts/{id}`, con alta, edición, eliminación y total en COP en el frontend.
+- Tasa COP por USD capturada al registrar una deuda en USD; equivalente en COP con 2 decimales y `HALF_UP`.
+- Tests de contexto, salud, conversión, validación, movimientos, periodos, planes, gastos fijos y deudas.
 
 No implementado todavía:
 
