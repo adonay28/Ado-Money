@@ -26,7 +26,7 @@ select {
 }
 
 .shell {
-  width: min(1080px, calc(100% - 2rem));
+  width: min(1200px, calc(100% - 2rem));
   margin: 0 auto;
   padding: 2.5rem 0 2rem;
 }
@@ -278,7 +278,8 @@ th {
 
 .row-actions {
   display: flex;
-  gap: 0.75rem;
+  align-items: center;
+  gap: 0.25rem;
 }
 
 .link-button {
@@ -294,8 +295,36 @@ th {
   text-decoration: underline;
 }
 
+.row-action-button {
+  width: 2rem;
+  height: 2rem;
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  border-radius: 6px;
+}
+
+.row-action-button svg {
+  width: 1.15rem;
+  height: 1.15rem;
+}
+
+.row-action-button:hover {
+  background: rgba(199, 152, 112, 0.12);
+  text-decoration: none;
+}
+
+.row-action-button:focus-visible {
+  outline: 2px solid #c79870;
+  outline-offset: 2px;
+}
+
 .link-button.danger {
   color: #f0a3a3;
+}
+
+.row-action-button.danger:hover {
+  background: rgba(240, 163, 163, 0.12);
 }
 
 .empty {
