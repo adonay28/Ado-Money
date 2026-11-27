@@ -45,11 +45,31 @@ export default function MovementList({ movements, onEdit, onDelete }: MovementLi
               <td className="amount-cop">{formatCop(movement.amountCop)}</td>
               <td>
                 <div className="row-actions">
-                  <button className="link-button" type="button" onClick={() => onEdit(movement)}>
-                    Editar
+                  <button
+                    className="link-button row-action-button"
+                    type="button"
+                    aria-label={`Editar movimiento ${movement.description}`}
+                    title="Editar"
+                    onClick={() => onEdit(movement)}
+                  >
+                    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M12 20h9" />
+                      <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L8 18l-4 1 1-4Z" />
+                    </svg>
                   </button>
-                  <button className="link-button danger" type="button" onClick={() => onDelete(movement)}>
-                    Eliminar
+                  <button
+                    className="link-button danger row-action-button"
+                    type="button"
+                    aria-label={`Eliminar movimiento ${movement.description}`}
+                    title="Eliminar"
+                    onClick={() => onDelete(movement)}
+                  >
+                    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M3 6h18" />
+                      <path d="M8 6V4h8v2" />
+                      <path d="m19 6-1 14H6L5 6" />
+                      <path d="M10 11v5M14 11v5" />
+                    </svg>
                   </button>
                 </div>
               </td>
