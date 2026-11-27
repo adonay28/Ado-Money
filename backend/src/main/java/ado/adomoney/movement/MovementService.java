@@ -106,6 +106,7 @@ public class MovementService {
                 movement.getCurrency(),
                 movement.getExchangeRateCopPerUsd(),
                 movement.getAmountCop(),
-                movement.getPeriodId());
+                movement.getPeriodId(),
+                movement.getFixedExpenseId());
     }
 }

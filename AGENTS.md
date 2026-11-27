@@ -119,14 +119,18 @@ Implementado:
 - Creación manual de periodos de 14 días y selección de la quincena vigente o más cercana.
 - `GET/POST /api/periods`, `GET /api/periods/initial` y `GET /api/plan?periodId=...`.
 - Frontend con menú horizontal de quincenas, vista de planificación, popups para ingresos y gastos, edición, eliminación y traslado de movimientos entre quincenas.
-- Tests de contexto, salud, conversión, validación, movimientos, periodos y planes.
+- Gastos fijos repetibles: alta, edición, eliminación y panel lateral.
+- Asignación de un gasto fijo a la quincena visible arrastrándolo o con «Agregar»; se crea un movimiento de gasto enlazado.
+- Tasa COP por USD solicitada al asignar un gasto fijo en USD y bloqueo de duplicados por quincena.
+- Tests de contexto, salud, conversión, validación, movimientos, periodos, planes y gastos fijos.
 
 No implementado todavía:
 
-- Gastos fijos.
+- Frecuencia configurable y generación automática de gastos fijos.
+- Desactivación lógica (activo/inactivo) de gastos fijos.
 - Vistas financieras completas con reportes y filtros adicionales.
 
-El siguiente hito es la configuración de gastos fijos, siguiendo `AI_HANDOFF.md`.
+El siguiente hito es definir con el usuario si la frecuencia automática de gastos fijos es necesaria, siguiendo `AI_HANDOFF.md`.
 
 ## 5. Estructura y estilo
 
@@ -138,6 +142,7 @@ El siguiente hito es la configuración de gastos fijos, siguiendo `AI_HANDOFF.md
 - No sobrescribas importes originales con conversiones.
 - Mantén la configuración de CORS limitada al frontend local.
 - No almacenes secretos en el repositorio.
+- Para gastos fijos en USD, captura la tasa al asignarlos; no consultes tasas externas.
 
 ## 6. Pruebas obligatorias
 
@@ -178,6 +183,8 @@ Reglas:
 
 No deben darse por resueltas:
 
-- Tasa de gastos fijos en USD.
+- Necesidad de frecuencia automática para gastos fijos.
 - Necesidad de ingresos recurrentes.
 - Criterios verificables de finalización.
+
+La tasa de gastos fijos en USD ya se captura al asignarlos a una quincena; la plantilla no guarda tasa.

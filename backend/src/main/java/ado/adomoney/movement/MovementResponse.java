@@ -12,5 +12,6 @@ public record MovementResponse(
         MovementCurrency currency,
         BigDecimal exchangeRateCopPerUsd,
         BigDecimal amountCop,
-        Long periodId) {
+        Long periodId,
+        Long fixedExpenseId) {
 }

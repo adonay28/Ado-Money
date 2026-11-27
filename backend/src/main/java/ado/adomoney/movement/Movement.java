@@ -46,6 +46,9 @@ public class Movement {
     @Column(name = "period_id")
     private Long periodId;
 
+    @Column(name = "fixed_expense_id")
+    private Long fixedExpenseId;
+
     protected Movement() {
     }
 
@@ -102,6 +105,14 @@ public class Movement {
 
     public Long getPeriodId() {
         return periodId;
+    }
+
+    public Long getFixedExpenseId() {
+        return fixedExpenseId;
+    }
+
+    public void linkFixedExpense(Long fixedExpenseId) {
+        this.fixedExpenseId = fixedExpenseId;
     }
 
     public void update(

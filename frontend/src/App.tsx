@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
 import {
+  fetchFixedExpenses,
   fetchHealth,
   fetchInitialPeriod,
   fetchPeriods,
   fetchPlan,
+  type FixedExpenseResponse,
   type PeriodResponse,
   type PlanResponse,
 } from "./api";
@@ -16,6 +18,7 @@ export default function App() {
   const [periods, setPeriods] = useState<PeriodResponse[]>([]);
   const [selectedPeriodId, setSelectedPeriodId] = useState<number | null>(null);
   const [plan, setPlan] = useState<PlanResponse | null>(null);
+  const [fixedExpenses, setFixedExpenses] = useState<FixedExpenseResponse[]>([]);
   const [loadingPlan, setLoadingPlan] = useState(false);
   const [planError, setPlanError] = useState("");
   const [toast, setToast] = useState("");
@@ -51,6 +54,22 @@ export default function App() {
 
     return () => controller.abort();
   }, []);
+
+  const reloadFixedExpenses = useCallback(() => {
+    fetchFixedExpenses()
+      .then(setFixedExpenses)
+      .catch((cause: unknown) => {
+        setToast(
+          cause instanceof Error
+            ? cause.message
+            : "No se pudieron cargar los gastos fijos",
+        );
+      });
+  }, []);
+
+  useEffect(() => {
+    reloadFixedExpenses();
+  }, [reloadFixedExpenses]);
 
   const loadPlan = useCallback((periodId: number, signal?: AbortSignal) => {
     setLoadingPlan(true);
@@ -125,6 +144,8 @@ export default function App() {
         plan={plan}
         loading={loadingPlan}
         error={planError}
+        fixedExpenses={fixedExpenses}
+        onFixedExpensesChanged={reloadFixedExpenses}
         onMovementCreated={handleMovementCreated}
         onNotify={setToast}
       />

@@ -7,4 +7,6 @@ import java.util.List;
 public interface MovementRepository extends JpaRepository<Movement, Long> {
 
     List<Movement> findByPeriodIdOrderByIdAsc(Long periodId);
+
+    boolean existsByFixedExpenseIdAndPeriodId(Long fixedExpenseId, Long periodId);
 }

@@ -17,9 +17,13 @@ Scaffold inicial creado y verificado el 2026-11-25, ampliado el mismo día con e
 - Menú superior horizontal de quincenas y popups separados para agregar ingresos y gastos.
 - Edición y eliminación de movimientos desde la tabla de la quincena.
 - Traslado de movimientos entre quincenas desde el selector del popup de edición.
-- Notificación breve de éxito al crear, editar o eliminar movimientos y al crear quincenas.
+- Gastos fijos repetibles configurables desde un panel lateral.
+- Asignación de un gasto fijo a la quincena visible arrastrándolo o pulsando «Agregar».
+- Tasa COP por USD capturada al asignar un gasto fijo en USD; no se guarda en la plantilla.
+- Protección contra asignar dos veces el mismo gasto fijo en una quincena.
+- Notificación breve de éxito al crear, editar o eliminar movimientos, crear quincenas y asignar gastos fijos.
 
-Todavía no se implementaron gastos fijos ni la vista financiera completa con filtros y reportes.
+La frecuencia automática de gastos fijos y la vista financiera completa con filtros y reportes todavía no están implementadas.
 
 ## Requisitos confirmados
 
@@ -53,7 +57,7 @@ La app no consulta tipos de cambio externos ni crea periodos futuros automática
 4. Los totales y las planificaciones se expresan en COP.
 5. El primer periodo abarca 14 días desde el 2026-11-27.
 6. Cada planificación posterior debe ser creada manualmente por el usuario y asociada a la siguiente quincena.
-7. Los gastos periódicos o fijos se configuran una vez y se utilizan según la frecuencia definida en la app.
+7. Los gastos fijos se configuran una vez en un panel lateral y se asignan manualmente a cada quincena arrastrándolos o con «Agregar». La frecuencia automática todavía no está implementada.
 8. La v1 se centra en ingresos manuales; no se asumen ingresos recurrentes hasta confirmarlos.
 
 ## Arquitectura
@@ -82,7 +86,7 @@ Ado-Money/
 └── AI_HANDOFF.md                    # plan detallado de implementación
 ```
 
-Las carpetas `movement`, `movements`, `period` y `periods` ya están implementadas; la consulta de planes vive en `backend/src/main/java/ado/adomoney/plan`. `fixedexpense` y `fixedExpenses` siguen siendo arquitectura objetivo pendiente.
+Las carpetas `movement`, `movements`, `period`, `periods`, `fixedexpense` y `fixedExpenses` ya están implementadas; la consulta de planes vive en `backend/src/main/java/ado/adomoney/plan`.
 
 ## Modelo de datos previsto
 
@@ -101,11 +105,8 @@ Movement
 FixedExpense
   id
   description
-  referenceAmount
+  originalAmount
   currency: COP | USD
-  frequency
-  nextDate
-  active
 
 Period
   id
@@ -113,7 +114,7 @@ Period
   endDate             # 14 días
 ```
 
-`Movement` y `Period` ya están implementados; `FixedExpense` sigue siendo propuesta. `Movement` guarda `periodId` y su `date` es opcional. La precisión y el redondeo de `amountCop` ya están definidos: 2 decimales con `HALF_UP`. La tasa aplicable a gastos fijos en USD sigue pendiente.
+`Movement`, `FixedExpense` y `Period` ya están implementados. `Movement` guarda `periodId` y su `date` es opcional. La precisión y el redondeo de `amountCop` ya están definidos: 2 decimales con `HALF_UP`. Al asignar un gasto fijo en USD se pide la tasa del momento; la plantilla no almacena tasa. La frecuencia automática de gastos fijos sigue pendiente.
 
 ## API
 
@@ -128,13 +129,16 @@ Period
 - `GET /api/periods/initial` → quincena vigente o más cercana; `204` si no hay ninguna.
 - `POST /api/periods` — crea manualmente una quincena de 14 días desde una fecha de inicio.
 - `GET /api/plan?periodId=...` — devuelve ingresos, gastos, saldo y movimientos de esa quincena en COP.
+- `GET /api/fixed-expenses` → lista los gastos fijos repetibles.
+- `POST /api/fixed-expenses` — crea un gasto fijo con descripción, importe y moneda.
+- `PUT /api/fixed-expenses/{id}` — edita un gasto fijo.
+- `DELETE /api/fixed-expenses/{id}` — elimina un gasto fijo; responde `204`.
+- `POST /api/fixed-expenses/{id}/apply` — asigna el gasto fijo a una quincena y crea un movimiento de gasto; exige tasa si la moneda es USD y responde `409` si ya está asignado a esa quincena.
 
 ### Prevista
 
 - `GET /api/periods/{id}` — consulta una quincena por id.
 - `GET /api/movements?periodId=...` — filtra movimientos por quincena.
-- `GET/POST /api/fixed-expenses` — consulta y configura gastos fijos.
-- `PATCH /api/fixed-expenses/{id}` — edita o desactiva un gasto fijo.
 
 ## Desarrollo local
 

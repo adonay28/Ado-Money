@@ -1,5 +1,7 @@
 package ado.adomoney.web;
 
+import ado.adomoney.fixedexpense.FixedExpenseAlreadyAppliedException;
+import ado.adomoney.fixedexpense.FixedExpenseNotFoundException;
 import ado.adomoney.movement.MovementNotFoundException;
 import ado.adomoney.plan.PeriodNotFoundException;
 import org.springframework.http.HttpStatus;
@@ -38,6 +40,18 @@ public class ApiExceptionHandler {
     @ExceptionHandler(PeriodNotFoundException.class)
     public ResponseEntity<ApiError> handlePeriodNotFound(PeriodNotFoundException exception) {
         return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(new ApiError(exception.getMessage(), List.of()));
+    }
+
+    @ExceptionHandler(FixedExpenseNotFoundException.class)
+    public ResponseEntity<ApiError> handleFixedExpenseNotFound(FixedExpenseNotFoundException exception) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(new ApiError(exception.getMessage(), List.of()));
+    }
+
+    @ExceptionHandler(FixedExpenseAlreadyAppliedException.class)
+    public ResponseEntity<ApiError> handleFixedExpenseAlreadyApplied(FixedExpenseAlreadyAppliedException exception) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
                 .body(new ApiError(exception.getMessage(), List.of()));
     }
 

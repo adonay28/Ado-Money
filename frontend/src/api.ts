@@ -26,6 +26,25 @@ export interface MovementResponse {
   exchangeRateCopPerUsd: number | null;
   amountCop: number;
   periodId: number | null;
+  fixedExpenseId: number | null;
+}
+
+export interface FixedExpenseResponse {
+  id: number;
+  description: string;
+  originalAmount: number;
+  currency: MovementCurrency;
+}
+
+export interface CreateFixedExpenseRequest {
+  description: string;
+  originalAmount: string;
+  currency: MovementCurrency;
+}
+
+export interface ApplyFixedExpenseRequest {
+  periodId: number;
+  exchangeRateCopPerUsd?: string;
 }
 
 export interface PeriodResponse {
@@ -139,4 +158,50 @@ export function createPeriod(
 
 export function fetchPlan(periodId: number, signal?: AbortSignal): Promise<PlanResponse> {
   return request<PlanResponse>(`/api/plan?periodId=${periodId}`, { signal });
+}
+
+export function fetchFixedExpenses(signal?: AbortSignal): Promise<FixedExpenseResponse[]> {
+  return request<FixedExpenseResponse[]>("/api/fixed-expenses", { signal });
+}
+
+export function createFixedExpense(
+  fixedExpense: CreateFixedExpenseRequest,
+  signal?: AbortSignal,
+): Promise<FixedExpenseResponse> {
+  return request<FixedExpenseResponse>("/api/fixed-expenses", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(fixedExpense),
+    signal,
+  });
+}
+
+export function updateFixedExpense(
+  id: number,
+  fixedExpense: CreateFixedExpenseRequest,
+  signal?: AbortSignal,
+): Promise<FixedExpenseResponse> {
+  return request<FixedExpenseResponse>(`/api/fixed-expenses/${id}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(fixedExpense),
+    signal,
+  });
+}
+
+export function deleteFixedExpense(id: number, signal?: AbortSignal): Promise<void> {
+  return request<void>(`/api/fixed-expenses/${id}`, { method: "DELETE", signal });
+}
+
+export function applyFixedExpense(
+  id: number,
+  requestBody: ApplyFixedExpenseRequest,
+  signal?: AbortSignal,
+): Promise<MovementResponse> {
+  return request<MovementResponse>(`/api/fixed-expenses/${id}/apply`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(requestBody),
+    signal,
+  });
 }
