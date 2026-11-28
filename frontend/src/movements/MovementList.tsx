@@ -1,5 +1,5 @@
 import type { MovementResponse } from "../api";
-import { formatCop, formatDecimal } from "../format";
+import { formatCop, formatDecimal, truncate } from "../format";
 
 interface MovementListProps {
   movements: MovementResponse[];
@@ -30,7 +30,9 @@ export default function MovementList({ movements, onEdit, onDelete }: MovementLi
           {movements.map((movement) => (
             <tr key={movement.id}>
               <td>{movement.date ?? "—"}</td>
-              <td>{movement.description}</td>
+              <td>
+                <span title={movement.description}>{truncate(movement.description, 30)}</span>
+              </td>
               <td>
                 <span className={`badge ${movement.type.toLowerCase()}`}>
                   {movement.type === "INCOME" ? "Ingreso" : "Gasto"}

@@ -15,6 +15,10 @@ export function formatDecimal(value: number): string {
   return decimalFormatter.format(value);
 }
 
+export function truncate(text: string, maxLength: number): string {
+  return text.length > maxLength ? `${text.slice(0, maxLength)}...` : text;
+}
+
 export function parseAmountInput(text: string): string {
   const hasComma = text.includes(",");
   const dotCount = (text.match(/\./g) ?? []).length;
