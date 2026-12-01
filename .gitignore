@@ -4,6 +4,9 @@ backend/target/
 # Persistencia local
 backend/data/
 
+# Respaldos locales de SQLite (contienen datos personales)
+backups/
+
 # Dependencias y build del frontend
 frontend/node_modules/
 frontend/dist/

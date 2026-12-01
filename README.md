@@ -88,6 +88,7 @@ Ado-Money/
 │       ├── debts/
 │       └── navigation/
 ├── dev.sh                           # arranca backend y frontend
+├── backup.sh                        # respalda y restaura la base de datos SQLite
 ├── README.md
 ├── AGENTS.md                        # reglas para agentes y Graphify
 └── AI_HANDOFF.md                    # plan detallado de implementación
@@ -180,6 +181,29 @@ Variables opcionales:
 - `ADO_MONEY_DB`: ruta del archivo SQLite.
 - `JAVA_HOME`: ruta del JDK.
 
+## Respaldos y restauración
+
+`backup.sh` usa el mecanismo de copia en caliente de SQLite (`.backup`), así que funciona incluso con la app corriendo. Cada respaldo se verifica con `PRAGMA integrity_check` antes de guardarse.
+
+```bash
+./backup.sh backup                  # crea backups/ado-money-YYYYmmdd-HHMMSS.db
+./backup.sh list                    # lista los respaldos disponibles
+./backup.sh verify                  # verifica el respaldo más reciente
+./backup.sh verify <archivo>        # verifica un respaldo concreto
+./backup.sh restore                 # restaura el respaldo más reciente
+./backup.sh restore <archivo>       # restaura un respaldo concreto
+```
+
+Antes de restaurar, el script guarda una copia de emergencia de la BD actual (`ado-money-pre-restore-*.db`) y rechaza el respaldo si no pasa la comprobación de integridad. Si la app tiene la base de datos abierta, pide detener `./dev.sh` con `Ctrl+C`; solo si no hay otra opción, `./backup.sh restore --force` fuerza el reemplazo (reinicia la app justo después).
+
+Variables opcionales:
+
+- `ADO_MONEY_DB`: ruta de la BD; por defecto `backend/data/ado-money.db`. Las rutas relativas se resuelven desde `backend/`.
+- `ADO_MONEY_BACKUP_DIR`: directorio de respaldos; por defecto `backups/` en la raíz.
+- `ADO_MONEY_BACKUP_KEEP`: cuántos respaldos conservar; por defecto `30` (`0` conserva todos).
+
+Los respaldos están ignorados por Git porque contienen datos personales. Para respaldos automáticos diarios puedes usar `cron`, por ejemplo `0 3 * * * cd ~/Documents/Ado-Money && ./backup.sh backup`.
+
 ## Verificación
 
 ```bash
@@ -209,7 +233,7 @@ Los tests usan SQLite en memoria y no deben tocar la base de datos real del usua
 3. **Gastos fijos:** alta, edición, frecuencia y aplicación a planificaciones.
 4. **Frontend financiero — parcial:** menú horizontal de quincenas, vista quincenal en COP y popups para ingresos y gastos; faltan reportes y filtros adicionales.
 5. **Deudas — completado:** menú de secciones y pantalla de deudas persistidas en SQLite con equivalente en COP.
-6. **Robustecimiento:** precisión, redondeo, respaldos, migraciones y criterios de finalización.
+6. **Robustecimiento:** precisión, redondeo, respaldos (disponibles en `backup.sh`), migraciones y criterios de finalización.
 
 El detalle por hitos y criterios de aceptación está en [AI_HANDOFF.md](AI_HANDOFF.md).
 

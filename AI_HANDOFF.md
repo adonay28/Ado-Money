@@ -252,7 +252,7 @@ Criterio de aceptación implementado: el usuario agrega gastos repetibles, los v
 ### Hito 5 — Robustecimiento
 
 1. Confirmar precisión y redondeo.
-2. Añadir respaldo de SQLite y estrategia de migraciones.
+2. Añadir respaldo de SQLite y estrategia de migraciones. Respaldo implementado en `backup.sh` (copia en caliente, verificación de integridad y restauración con copia de emergencia); la estrategia de migraciones sigue pendiente.
 3. Probar flujos completos.
 4. Documentar instalación y recuperación de datos.
 5. Confirmar criterio de finalización con el usuario.
