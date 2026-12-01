@@ -10,3 +10,7 @@ function parseDate(value: string): Date {
 export function formatPeriodRange(startDate: string, endDate: string): string {
   return `${shortDate.format(parseDate(startDate))} – ${shortDate.format(parseDate(endDate))}`;
 }
+
+export function formatPeriodYear(startDate: string): string {
+  return startDate.slice(0, 4);
+}

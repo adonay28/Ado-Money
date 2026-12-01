@@ -14,7 +14,7 @@ import ConfirmDialog from "../ConfirmDialog";
 import MovementDialog from "../movements/MovementDialog";
 import MovementList from "../movements/MovementList";
 import { formatCop, parseAmountInput } from "../format";
-import { formatPeriodRange } from "./periodFormat";
+import { formatPeriodRange, formatPeriodYear } from "./periodFormat";
 
 interface PlanViewProps {
   periods: PeriodResponse[];
@@ -176,7 +176,10 @@ export default function PlanView({
 
             <div className="plan-header">
               <div>
-                <p className="label">Planificación actual</p>
+                <p className="label">
+                  Planificación actual
+                  <span className="period-year">Año {formatPeriodYear(plan.startDate)}</span>
+                </p>
                 <h2>{formatPeriodRange(plan.startDate, plan.endDate)}</h2>
               </div>
               <div className="plan-actions">
