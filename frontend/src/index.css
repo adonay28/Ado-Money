@@ -472,6 +472,18 @@ th {
   margin-bottom: 1.25rem;
 }
 
+.period-year {
+  display: inline-block;
+  margin-left: 0.6rem;
+  padding: 0.15rem 0.55rem;
+  border-radius: 999px;
+  background: rgba(199, 152, 112, 0.15);
+  color: #e0b18b;
+  font-size: 0.7rem;
+  letter-spacing: 0.08em;
+  vertical-align: middle;
+}
+
 .plan-header h2 {
   margin: 0;
   font-size: 1.6rem;
