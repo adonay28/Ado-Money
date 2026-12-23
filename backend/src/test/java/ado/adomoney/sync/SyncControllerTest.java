@@ -249,6 +249,14 @@ class SyncControllerTest {
     }
 
     @Test
+    void acceptsLocalViteOriginOnAnyDevelopmentPort() throws Exception {
+        mockMvc.perform(post("/api/sync/pairing-sessions")
+                        .header("Origin", "http://localhost:5176"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.qrPayload").isNotEmpty());
+    }
+
+    @Test
     void pairingTokenCannotBeReused() throws Exception {
         MvcResult sessionResult = mockMvc.perform(post("/api/sync/pairing-sessions"))
                 .andExpect(status().isOk())

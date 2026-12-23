@@ -60,7 +60,7 @@ Valores temporales del scaffold que no son decisiones de negocio:
 - `AdoMoneyApplication`.
 - Configuración de SQLite y perfil de test con SQLite en memoria.
 - `GET /api/health`.
-- CORS para el frontend local, incluidos los puertos 5173 y 5174.
+- CORS para el frontend local en cualquier puerto de `localhost` o `127.0.0.1` (Vite elige otro puerto si 5173 está ocupado); los orígenes LAN no se permiten.
 - Test de contexto y endpoint de salud.
 - Entidad `Movement`, repositorio, DTOs, servicio de conversión y servicio de movimientos.
 - `POST/GET /api/movements`, `PUT /api/movements/{id}` y `DELETE /api/movements/{id}`.
@@ -78,7 +78,7 @@ Valores temporales del scaffold que no son decisiones de negocio:
 - `sync_change_log` monotónico, baseline de datos existentes, tombstones y pulls paginados.
 - `POST /api/sync/pairing-sessions`, `POST /api/sync/pair`, `POST /api/sync/push`, `GET /api/sync/changes`, `POST /api/sync/heartbeat`, `GET /api/sync/status` y `DELETE /api/sync/devices/{id}`.
 - Idempotencia persistente por `opId`, LWW, hashes SHA-256 de tokens por dispositivo y filtros que impiden acceso remoto a CRUD/administración fuera de `/api/sync`.
-- Anuncio `_ado-money._tcp.local.` mediante JmDNS, con fallback manual IP:puerto.
+- Anuncio `_ado-money._tcp.local.` mediante JmDNS, con fallback manual IP:puerto. Antes de iniciar JmDNS se comprueba la ruta de multidifusión por cada IPv4 LAN; si ninguna es alcanzable, el estado mDNS queda inactivo en lugar de anunciar un servicio inalcanzable.
 
 ### Frontend
 
@@ -376,6 +376,6 @@ flutter build apk --debug
 
 ## 12. Próxima acción recomendada
 
-El 2026-12-23 quedó implementada la arquitectura local-first LAN completa: 65 pruebas de backend, build/lint de frontend, 22 pruebas Flutter, integración real Dart ↔ Spring Boot y APK debug en verde. Se verificó el arranque con SQLite real y `ddl-auto=validate`, el flujo HTTP idempotente y el estado conectado en escritorio. Las bases temporales de integración no contienen datos personales.
+El 2026-12-23 quedó implementada la arquitectura local-first LAN completa: 66 pruebas de backend, build/lint de frontend, 22 pruebas Flutter, integración real Dart ↔ Spring Boot y APK debug en verde. Se verificó el arranque con SQLite real y `ddl-auto=validate`, el flujo HTTP idempotente y el estado conectado en escritorio. Las bases temporales de integración no contienen datos personales.
 
 Siguiente acción recomendada: probar la APK y el QR en un Android real con el host de desarrollo, incluyendo alta offline, recuperación de LAN, pérdida de ACK y cambio de IP/mDNS. Después se puede retomar la decisión pendiente sobre frecuencia automática de gastos fijos. No actualizar Graphify salvo petición explícita del usuario.

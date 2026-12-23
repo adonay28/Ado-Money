@@ -208,7 +208,7 @@ Variables opcionales:
 
 1. Arranca `./dev.sh` en el equipo que conserva la base autoritativa y permite el puerto backend en el firewall local.
 2. Abre la sección **Sincronización** del frontend y pulsa **Emparejar Android**.
-3. Escanea el QR desde la app Flutter. El servicio se anuncia como `_ado-money._tcp.local.`; si la red bloquea multicast, introduce manualmente una de las direcciones `IP:puerto` mostradas en escritorio.
+3. Escanea el QR desde la app Flutter. El servicio se anuncia como `_ado-money._tcp.local.` si la red tiene ruta de multidifusión; cuando no la hay, el escritorio muestra mDNS como inactivo y conviene introducir manualmente una de las direcciones `IP:puerto` mostradas en escritorio.
 4. El teléfono guarda los datos primero en su SQLite y en `outbox_queue`. Al abrir la app o pulsar **Sincronizar ahora**, envía las operaciones pendientes y después descarga los deltas desde su último `change_seq`.
 
 «Conectado» significa que el Android envió un heartbeat o sincronizó durante los últimos 90 segundos; no implica un WebSocket permanente. Los tokens de emparejamiento caducan a los 5 minutos y son de un solo uso. La comunicación es HTTP LAN sin TLS, por lo que debe usarse solo en una Wi-Fi privada de confianza.
@@ -257,7 +257,7 @@ flutter build apk --debug
 
 Resultado verificado el 2026-12-23:
 
-- 65 tests de backend en verde, incluidos migración UUID, conversión, validación, periodos, soft deletes, emparejamiento, push idempotente, deltas y seguridad LAN.
+- 66 tests de backend en verde, incluidos migración UUID, conversión, validación, periodos, soft deletes, emparejamiento, push idempotente, deltas y seguridad LAN.
 - Build y lint del frontend correctos.
 - 22 pruebas unitarias/widget de Flutter en verde y análisis estático sin incidencias.
 - Integración real Dart ↔ Spring Boot en verde: emparejamiento, pull inicial, gasto offline, push/pull, conversión canónica y heartbeat.

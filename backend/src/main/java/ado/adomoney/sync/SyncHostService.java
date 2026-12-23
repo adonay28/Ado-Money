@@ -64,7 +64,15 @@ public class SyncHostService {
     }
 
     public List<String> lanUrls() {
-        List<String> urls = new ArrayList<>();
+        return lanAddresses().stream()
+                .map(address -> "http://" + address.getHostAddress() + ":" + port)
+                .distinct()
+                .sorted()
+                .toList();
+    }
+
+    List<InetAddress> lanAddresses() {
+        List<InetAddress> addresses = new ArrayList<>();
         try {
             var interfaces = NetworkInterface.getNetworkInterfaces();
             while (interfaces.hasMoreElements()) {
@@ -72,17 +80,17 @@ public class SyncHostService {
                 if (!networkInterface.isUp() || networkInterface.isLoopback()) {
                     continue;
                 }
-                var addresses = networkInterface.getInetAddresses();
-                while (addresses.hasMoreElements()) {
-                    InetAddress address = addresses.nextElement();
+                var interfaceAddresses = networkInterface.getInetAddresses();
+                while (interfaceAddresses.hasMoreElements()) {
+                    InetAddress address = interfaceAddresses.nextElement();
                     if (address instanceof Inet4Address && !address.isLoopbackAddress()) {
-                        urls.add("http://" + address.getHostAddress() + ":" + port);
+                        addresses.add(address);
                     }
                 }
             }
         } catch (SocketException ignored) {
             // El emparejamiento manual sigue disponible aunque no se enumeren interfaces.
         }
-        return urls.stream().distinct().sorted().toList();
+        return addresses;
     }
 }
