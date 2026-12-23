@@ -1,24 +1,18 @@
 package ado.adomoney.fixedexpense;
 
 import ado.adomoney.movement.MovementCurrency;
+import ado.adomoney.persistence.SyncEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
-import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
 import java.math.BigDecimal;
 
 @Entity
 @Table(name = "fixed_expenses")
-public class FixedExpense {
-
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+public class FixedExpense extends SyncEntity {
 
     @Column(name = "description", nullable = false, length = 255)
     private String description;
@@ -34,13 +28,14 @@ public class FixedExpense {
     }
 
     public FixedExpense(String description, BigDecimal originalAmount, MovementCurrency currency) {
+        this(null, description, originalAmount, currency);
+    }
+
+    public FixedExpense(String id, String description, BigDecimal originalAmount, MovementCurrency currency) {
+        super(id);
         this.description = description;
         this.originalAmount = originalAmount;
         this.currency = currency;
-    }
-
-    public Long getId() {
-        return id;
     }
 
     public String getDescription() {

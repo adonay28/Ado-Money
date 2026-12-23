@@ -276,7 +276,7 @@ class FixedExpenseControllerTest {
 
         mockMvc.perform(post("/api/fixed-expenses/" + fixedExpense.getId() + "/apply")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(applyPayload(999999L))))
+                        .content(objectMapper.writeValueAsString(applyPayload("999999"))))
                 .andExpect(status().isNotFound());
     }
 
@@ -299,7 +299,7 @@ class FixedExpenseControllerTest {
         return payload;
     }
 
-    private Map<String, Object> applyPayload(Long periodId) {
+    private Map<String, Object> applyPayload(String periodId) {
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("periodId", periodId);
         return payload;

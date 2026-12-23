@@ -7,7 +7,7 @@ import java.time.LocalDate;
 import java.util.List;
 
 public record PlanResponse(
-        Long periodId,
+        String periodId,
         LocalDate startDate,
         LocalDate endDate,
         BigDecimal incomeCop,

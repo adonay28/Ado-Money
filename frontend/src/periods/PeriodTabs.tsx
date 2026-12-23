@@ -4,8 +4,8 @@ import { formatPeriodRange } from "./periodFormat";
 
 interface PeriodTabsProps {
   periods: PeriodResponse[];
-  selectedId: number | null;
-  onSelect: (periodId: number) => void;
+  selectedId: string | null;
+  onSelect: (periodId: string) => void;
   onCreated: (period: PeriodResponse) => void;
   onNotify: (message: string) => void;
 }

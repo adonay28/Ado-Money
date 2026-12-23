@@ -16,7 +16,7 @@ interface MovementFormProps {
   initialType?: MovementType;
   initialMovement?: MovementResponse;
   periods: PeriodResponse[];
-  periodId?: number;
+  periodId?: string;
   onCancel?: () => void;
 }
 
@@ -30,7 +30,7 @@ interface FormState {
   periodId: string;
 }
 
-function initialState(type: MovementType, movement?: MovementResponse, periodId?: number): FormState {
+function initialState(type: MovementType, movement?: MovementResponse, periodId?: string): FormState {
   if (movement) {
     return {
       type: movement.type,
@@ -82,7 +82,7 @@ export default function MovementForm({
       originalAmount: parseAmountInput(form.amount),
       currency: form.currency,
       ...(form.currency !== "COP" ? { exchangeRateCop: parseAmountInput(form.rate) } : {}),
-      periodId: form.periodId ? Number(form.periodId) : undefined,
+      periodId: form.periodId || undefined,
     };
 
     const save = initialMovement

@@ -4,7 +4,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 
 public record MovementResponse(
-        Long id,
+        String id,
         MovementType type,
         LocalDate date,
         String description,
@@ -12,6 +12,6 @@ public record MovementResponse(
         MovementCurrency currency,
         BigDecimal exchangeRateCop,
         BigDecimal amountCop,
-        Long periodId,
-        Long fixedExpenseId) {
+        String periodId,
+        String fixedExpenseId) {
 }

@@ -6,7 +6,7 @@ interface MovementDialogProps {
   type: MovementType;
   movement?: MovementResponse;
   periods: PeriodResponse[];
-  periodId?: number;
+  periodId?: string;
   onClose: () => void;
   onCreated: (movement: MovementResponse) => void;
 }

@@ -1,4 +1,4 @@
-export type Screen = "planificacion" | "deudas";
+export type Screen = "planificacion" | "deudas" | "sincronizacion";
 
 interface ScreenNavProps {
   active: Screen;
@@ -8,6 +8,7 @@ interface ScreenNavProps {
 const screens: { id: Screen; label: string }[] = [
   { id: "planificacion", label: "Planificación" },
   { id: "deudas", label: "Deudas" },
+  { id: "sincronizacion", label: "Sincronización" },
 ];
 
 export default function ScreenNav({ active, onSelect }: ScreenNavProps) {
