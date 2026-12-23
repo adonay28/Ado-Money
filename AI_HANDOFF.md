@@ -114,7 +114,7 @@ Valores temporales del scaffold que no son decisiones de negocio:
 - Sync al abrir y manual: push primero, ACK/retry idempotente, pull paginado y cursor transaccional, heartbeat cada 30 segundos en foreground.
 - Emparejamiento QR con `flutter_secure_storage`, descubrimiento mDNS best-effort IPv4 y fallback manual completo.
 - UI en español para planificación, gastos offline, réplicas de gastos fijos/deudas y estados pendiente/sincronizado/error.
-- 22 pruebas unitarias/widget, análisis estático limpio, integración real Dart ↔ Spring Boot y APK debug compilada. Falta probar la interfaz en dispositivo/emulador.
+- 22 pruebas unitarias/widget, análisis estático limpio, integración real Dart ↔ Spring Boot y APK release `0.1.0` con icono propio compilada. Falta probar la interfaz en dispositivo/emulador.
 
 ## 6. Arquitectura objetivo
 
@@ -315,7 +315,7 @@ Criterio de aceptación: el usuario cambia a la sección «Deudas», registra de
 - [x] Anunciar el host por mDNS y ofrecer fallback manual IP:puerto.
 - [x] Mostrar QR, red y estado de Android en escritorio; heartbeat en foreground en lugar de WebSocket.
 - [x] Crear Flutter Android con SQLite local, outbox atómico, gastos offline, sync al abrir/manual y réplicas de las cuatro entidades.
-- [x] Verificar backend, frontend, Flutter, integración real Dart ↔ Spring Boot y compilación de APK debug.
+- [x] Verificar backend, frontend, Flutter, integración real Dart ↔ Spring Boot y compilación de APK release `0.1.0` con icono propio.
 
 Criterio de aceptación: un Android emparejado puede revisar su réplica y registrar un gasto sin conexión; al recuperar LAN, la misma operación se confirma una sola vez, el teléfono recibe el estado canónico y el escritorio muestra su actividad. La interfaz Android todavía requiere validación manual en dispositivo/emulador.
 
@@ -361,7 +361,7 @@ npm run lint
 cd ../mobile
 flutter analyze
 flutter test
-flutter build apk --debug
+flutter build apk --release
 ```
 
 ## 11. Guardrails
@@ -376,6 +376,6 @@ flutter build apk --debug
 
 ## 12. Próxima acción recomendada
 
-El 2026-12-23 quedó implementada la arquitectura local-first LAN completa: 66 pruebas de backend, build/lint de frontend, 22 pruebas Flutter, integración real Dart ↔ Spring Boot y APK debug en verde. Se verificó el arranque con SQLite real y `ddl-auto=validate`, el flujo HTTP idempotente y el estado conectado en escritorio. Las bases temporales de integración no contienen datos personales.
+El 2026-12-23 quedó implementada la arquitectura local-first LAN completa: 66 pruebas de backend, build/lint de frontend, 22 pruebas Flutter, integración real Dart ↔ Spring Boot y APK release `0.1.0` con icono propio en verde. Se verificó el arranque con SQLite real y `ddl-auto=validate`, el flujo HTTP idempotente y el estado conectado en escritorio. Las bases temporales de integración no contienen datos personales.
 
 Siguiente acción recomendada: probar la APK y el QR en un Android real con el host de desarrollo, incluyendo alta offline, recuperación de LAN, pérdida de ACK y cambio de IP/mDNS. Después se puede retomar la decisión pendiente sobre frecuencia automática de gastos fijos. No actualizar Graphify salvo petición explícita del usuario.

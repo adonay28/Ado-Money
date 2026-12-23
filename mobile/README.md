@@ -42,11 +42,13 @@ Con un dispositivo o emulador configurado:
 "$FLUTTER" run --debug
 ```
 
-Para generar una APK cuando el JDK y el SDK estén configurados:
+Para generar la APK release universal cuando el JDK y el SDK estén configurados:
 
 ```bash
-"$FLUTTER" build apk --debug
+"$FLUTTER" build apk --release
 ```
+
+El resultado queda en `build/app/outputs/flutter-apk/app-release.apk`. La versión actual es `0.1.0+1` (`versionName` `0.1.0`) y el icono de lanzador se genera a partir de `assets/icon/app_icon.png`, con capas legacy y adaptive para Android 8 o posterior.
 
 ## Vinculación
 
@@ -154,10 +156,10 @@ Verificación automatizada ejecutada en este entorno:
 ```bash
 "$FLUTTER" analyze
 "$FLUTTER" test
-"$FLUTTER" build apk --debug
+"$FLUTTER" build apk --release
 ```
 
-Resultado: 22 pruebas unitarias/widget en verde, análisis estático sin incidencias y APK de depuración generada correctamente en `build/app/outputs/flutter-apk/app-debug.apk`. No se ha verificado todavía la interfaz en un dispositivo físico o emulador Android.
+Resultado: 22 pruebas unitarias/widget en verde, análisis estático sin incidencias y APK release `0.1.0` generada correctamente en `build/app/outputs/flutter-apk/app-release.apk`. No se ha verificado todavía la interfaz en un dispositivo físico o emulador Android.
 
 Con un host de prueba escuchando en `localhost:18080`, también se ejecutó correctamente la integración real entre el motor Dart y Spring Boot (emparejamiento, pull inicial, gasto offline, push/pull, conversión canónica y heartbeat):
 

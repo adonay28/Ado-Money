@@ -1,7 +1,7 @@
 name: ado_money
 description: Cliente Android local-first para Ado-Money.
 publish_to: 'none'
-version: 1.0.0+1
+version: 0.1.0+1
 
 environment:
   sdk: ^3.14.3
