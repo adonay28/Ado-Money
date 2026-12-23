@@ -126,7 +126,11 @@ Implementado:
 - Menú de secciones para alternar entre planificación y deudas.
 - Deudas persistidas en SQLite: `GET/POST /api/debts` y `PUT/DELETE /api/debts/{id}`, con alta, edición, eliminación y total en COP en el frontend.
 - Tasa COP por USD capturada al registrar una deuda en USD; equivalente en COP con 2 decimales y `HALF_UP`.
-- Tests de contexto, salud, conversión, validación, movimientos, periodos, planes, gastos fijos y deudas.
+- UUID y metadatos de sincronización en las cuatro entidades, borrado lógico y migración pre-Hibernate con respaldo para bases legacy.
+- Changelog monotónico, emparejamiento QR, tokens por dispositivo, push idempotente, pull incremental, LWW, heartbeat y mDNS con fallback IP:puerto.
+- Sección «Sincronización» en React con estado de dispositivos Android.
+- Cliente Flutter en `mobile/` con SQLite local, outbox atómico, gastos offline, sync al abrir/manual y réplicas de las cuatro entidades.
+- Tests de contexto, salud, conversión, validación, movimientos, periodos, planes, gastos fijos, deudas, migración y sincronización; pruebas unitarias/widget e integración real Flutter ↔ host.
 
 No implementado todavía:
 
@@ -134,7 +138,7 @@ No implementado todavía:
 - Desactivación lógica (activo/inactivo) de gastos fijos.
 - Vistas financieras completas con reportes y filtros adicionales.
 
-El siguiente hito es definir con el usuario si la frecuencia automática de gastos fijos es necesaria, siguiendo `AI_HANDOFF.md`.
+El siguiente hito es validar la APK en un dispositivo Android real (QR, offline, reconexión y mDNS) y después decidir con el usuario si la frecuencia automática de gastos fijos es necesaria, siguiendo `AI_HANDOFF.md`.
 
 ## 5. Estructura y estilo
 
