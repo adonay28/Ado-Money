@@ -2,7 +2,9 @@ package ado.adomoney.movement;
 
 import ado.adomoney.period.PeriodRepository;
 import ado.adomoney.plan.PeriodNotFoundException;
-import org.springframework.data.domain.Sort;
+import ado.adomoney.sync.ChangeLogService;
+import ado.adomoney.sync.ChangeOperation;
+import ado.adomoney.sync.SyncEntityTypes;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -15,14 +17,17 @@ public class MovementService {
     private final MovementRepository repository;
     private final PeriodRepository periodRepository;
     private final MovementConversionService conversionService;
+    private final ChangeLogService changeLogService;
 
     public MovementService(
             MovementRepository repository,
             PeriodRepository periodRepository,
-            MovementConversionService conversionService) {
+            MovementConversionService conversionService,
+            ChangeLogService changeLogService) {
         this.repository = repository;
         this.periodRepository = periodRepository;
         this.conversionService = conversionService;
+        this.changeLogService = changeLogService;
     }
 
     @Transactional
@@ -40,12 +45,14 @@ public class MovementService {
                 amountCop,
                 request.periodId());
 
-        return toResponse(repository.saveAndFlush(movement));
+        Movement saved = repository.saveAndFlush(movement);
+        changeLogService.recordLocal(SyncEntityTypes.MOVEMENT, saved, ChangeOperation.UPSERT);
+        return toResponse(saved);
     }
 
     @Transactional
-    public MovementResponse update(Long id, CreateMovementRequest request) {
-        Movement movement = repository.findById(id)
+    public MovementResponse update(String id, CreateMovementRequest request) {
+        Movement movement = repository.findByIdAndDeletedAtIsNull(id)
                 .orElseThrow(() -> new MovementNotFoundException(id));
         validatePeriod(request.periodId());
 
@@ -58,27 +65,31 @@ public class MovementService {
                 storedRate(request),
                 convert(request),
                 request.periodId());
+        movement.markUpdated();
 
-        return toResponse(repository.saveAndFlush(movement));
+        Movement saved = repository.saveAndFlush(movement);
+        changeLogService.recordLocal(SyncEntityTypes.MOVEMENT, saved, ChangeOperation.UPSERT);
+        return toResponse(saved);
     }
 
     @Transactional
-    public void delete(Long id) {
-        if (!repository.existsById(id)) {
-            throw new MovementNotFoundException(id);
-        }
-        repository.deleteById(id);
+    public void delete(String id) {
+        Movement movement = repository.findByIdAndDeletedAtIsNull(id)
+                .orElseThrow(() -> new MovementNotFoundException(id));
+        movement.markDeleted();
+        Movement saved = repository.saveAndFlush(movement);
+        changeLogService.recordLocal(SyncEntityTypes.MOVEMENT, saved, ChangeOperation.DELETE);
     }
 
     @Transactional(readOnly = true)
     public List<MovementResponse> list() {
-        return repository.findAll(Sort.by(Sort.Direction.ASC, "id")).stream()
+        return repository.findByDeletedAtIsNullOrderByCreatedAtAsc().stream()
                 .map(this::toResponse)
                 .toList();
     }
 
-    private void validatePeriod(Long periodId) {
-        if (periodId != null && !periodRepository.existsById(periodId)) {
+    private void validatePeriod(String periodId) {
+        if (periodId != null && !periodRepository.existsByIdAndDeletedAtIsNull(periodId)) {
             throw new PeriodNotFoundException(periodId);
         }
     }

@@ -55,7 +55,7 @@ export default function PlanView({
   const appliedIds = new Set(
     (plan?.movements ?? [])
       .filter((movement) => movement.fixedExpenseId !== null)
-      .map((movement) => movement.fixedExpenseId as number),
+      .map((movement) => movement.fixedExpenseId as string),
   );
 
   function handleDelete(movement: MovementResponse): void {
@@ -151,8 +151,8 @@ export default function PlanView({
       event.dataTransfer.getData("text/plain");
     if (!raw) return;
 
-    const id = Number(raw);
-    if (!Number.isInteger(id)) return;
+    const id = raw.trim();
+    if (!id) return;
 
     const fixedExpense = fixedExpenses.find((item) => item.id === id);
     if (fixedExpense) startApply(fixedExpense);

@@ -1,5 +1,12 @@
 server:
   port: ${ADO_MONEY_PORT:8080}
+  address: ${ADO_MONEY_BIND:0.0.0.0}
+
+ado:
+  money:
+    sync:
+      mdns:
+        enabled: ${ADO_MONEY_MDNS:true}
 
 spring:
   application:

@@ -13,7 +13,7 @@ export default function DebtsView({ debts, onChanged, onNotify }: DebtsViewProps
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState<DebtResponse | undefined>(undefined);
   const [error, setError] = useState("");
-  const [deletingId, setDeletingId] = useState<number | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   const totalCop = debts.reduce((total, debt) => total + debt.amountCop, 0);
 

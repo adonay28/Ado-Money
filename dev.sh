@@ -14,8 +14,11 @@ if ! command -v java >/dev/null 2>&1; then
   exit 1
 fi
 
-if lsof -nP -iTCP:8080 -sTCP:LISTEN >/dev/null 2>&1; then
-  echo "El puerto 8080 ya está en uso. Detén el proceso que lo ocupa y vuelve a intentarlo." >&2
+BACKEND_PORT="${ADO_MONEY_PORT:-8080}"
+export ADO_MONEY_BACKEND_PORT="$BACKEND_PORT"
+
+if lsof -nP -iTCP:"$BACKEND_PORT" -sTCP:LISTEN >/dev/null 2>&1; then
+  echo "El puerto $BACKEND_PORT ya está en uso. Detén el proceso que lo ocupa y vuelve a intentarlo." >&2
   exit 1
 fi
 
@@ -26,8 +29,8 @@ JAR="$ROOT/backend/target/ado-money-0.1.0.jar"
 echo "→ Compilando backend…"
 (cd "$ROOT/backend" && mvn -q -B -DskipTests package)
 
-echo "→ Backend en http://localhost:8080"
-ADO_MONEY_DB="$ROOT/backend/data/ado-money.db" java -jar "$JAR" >"$ROOT/backend/dev.log" 2>&1 &
+echo "→ Backend en http://localhost:$BACKEND_PORT"
+ADO_MONEY_PORT="$BACKEND_PORT" ADO_MONEY_DB="$ROOT/backend/data/ado-money.db" java -jar "$JAR" >"$ROOT/backend/dev.log" 2>&1 &
 BACKEND_PID=$!
 
 FRONTEND_PORT=5173
@@ -57,7 +60,7 @@ trap cleanup EXIT INT TERM
 
 # Espera breve para detectar fallos de arranque del backend.
 for _ in $(seq 1 40); do
-  if curl -fsS http://localhost:8080/api/health >/dev/null 2>&1; then
+  if curl -fsS http://localhost:$BACKEND_PORT/api/health >/dev/null 2>&1; then
     break
   fi
   if ! kill -0 "$BACKEND_PID" 2>/dev/null; then
@@ -68,7 +71,7 @@ for _ in $(seq 1 40); do
   sleep 0.5
 done
 
-if ! curl -fsS http://localhost:8080/api/health >/dev/null 2>&1; then
+if ! curl -fsS http://localhost:$BACKEND_PORT/api/health >/dev/null 2>&1; then
   echo "→ El backend no respondió en 20 segundos. Últimas líneas de backend/dev.log:" >&2
   tail -n 25 "$ROOT/backend/dev.log" >&2
   exit 1

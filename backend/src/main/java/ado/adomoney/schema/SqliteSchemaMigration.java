@@ -2,39 +2,145 @@ package ado.adomoney.schema;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.boot.ApplicationArguments;
-import org.springframework.boot.ApplicationRunner;
+import org.springframework.beans.factory.InitializingBean;
 import org.springframework.stereotype.Component;
 
 import javax.sql.DataSource;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
 
 /**
- * SQLite no permite modificar un CHECK existente con ALTER TABLE. Las bases
- * creadas antes de soportar EUR conservan el constraint currency IN ('COP','USD'),
- * así que aquí se reconstruyen las tablas afectadas cuando hace falta.
+ * Migra el esquema antes de inicializar Hibernate. SQLite no puede cambiar una
+ * clave primaria ni un CHECK con ALTER TABLE, así que las tablas antiguas se
+ * reconstruyen dentro de una transacción y sus referencias se traducen a UUID.
  */
 @Component
-public class SqliteSchemaMigration implements ApplicationRunner {
+public class SqliteSchemaMigration implements InitializingBean {
 
     private static final Logger log = LoggerFactory.getLogger(SqliteSchemaMigration.class);
+    private static final Set<String> DOMAIN_TABLES = Set.of("periods", "fixed_expenses", "debts", "movements");
+    private static final Set<String> SYNC_COLUMNS = Set.of(
+            "created_at", "updated_at", "version", "deleted_at", "last_op_id");
 
-    private static final List<String> CURRENCY_TABLES = List.of("movements", "debts", "fixed_expenses");
+    private static final String CREATE_PERIODS = """
+            CREATE TABLE IF NOT EXISTS periods (
+                id TEXT primary key,
+                created_at TEXT not null,
+                updated_at TEXT not null,
+                version bigint not null,
+                deleted_at TEXT,
+                last_op_id TEXT not null,
+                start_date date not null,
+                end_date date not null
+            )
+            """;
 
-    private static final Pattern CURRENCY_CHECK = Pattern.compile(
-            "check\\s*\\(\\s*\\(?\\s*currency\\s+in\\s*\\([^)]*\\)\\s*\\)?\\s*\\)",
-            Pattern.CASE_INSENSITIVE);
+    private static final String CREATE_FIXED_EXPENSES = """
+            CREATE TABLE IF NOT EXISTS fixed_expenses (
+                id TEXT primary key,
+                created_at TEXT not null,
+                updated_at TEXT not null,
+                version bigint not null,
+                deleted_at TEXT,
+                last_op_id TEXT not null,
+                description varchar(255) not null,
+                original_amount numeric(38,18) not null,
+                currency varchar(10) not null check (currency in ('COP','USD','EUR'))
+            )
+            """;
 
-    private static final String EXPANDED_CURRENCY_CHECK = "check (currency in ('COP','USD','EUR'))";
+    private static final String CREATE_DEBTS = """
+            CREATE TABLE IF NOT EXISTS debts (
+                id TEXT primary key,
+                created_at TEXT not null,
+                updated_at TEXT not null,
+                version bigint not null,
+                deleted_at TEXT,
+                last_op_id TEXT not null,
+                description varchar(255) not null,
+                original_amount numeric(38,18) not null,
+                currency varchar(10) not null check (currency in ('COP','USD','EUR')),
+                exchange_rate_cop_per_usd numeric(38,18),
+                amount_cop numeric(38,2) not null
+            )
+            """;
+
+    private static final String CREATE_MOVEMENTS = """
+            CREATE TABLE IF NOT EXISTS movements (
+                id TEXT primary key,
+                created_at TEXT not null,
+                updated_at TEXT not null,
+                version bigint not null,
+                deleted_at TEXT,
+                last_op_id TEXT not null,
+                type varchar(20) not null check (type in ('EXPENSE','INCOME')),
+                date date,
+                description varchar(255) not null,
+                original_amount numeric(38,18) not null,
+                currency varchar(10) not null check (currency in ('COP','USD','EUR')),
+                exchange_rate_cop_per_usd numeric(38,18),
+                amount_cop numeric(38,2) not null,
+                period_id TEXT,
+                fixed_expense_id TEXT
+            )
+            """;
+
+    private static final List<String> SYNC_SCHEMA_STATEMENTS = List.of(
+            """
+                    CREATE TABLE IF NOT EXISTS sync_change_log (
+                        seq integer primary key autoincrement,
+                        entity varchar(40) not null,
+                        entity_id TEXT not null,
+                        op_type varchar(10) not null,
+                        payload TEXT not null,
+                        origin_device_id TEXT,
+                        created_at TEXT not null
+                    )
+                    """,
+            """
+                    CREATE TABLE IF NOT EXISTS sync_operations (
+                        op_id TEXT primary key,
+                        device_id TEXT not null,
+                        request_hash varchar(64) not null,
+                        response_json TEXT not null,
+                        created_at TEXT not null
+                    )
+                    """,
+            """
+                    CREATE TABLE IF NOT EXISTS sync_devices (
+                        device_id TEXT primary key,
+                        device_name varchar(100) not null,
+                        token_hash varchar(64) not null unique,
+                        paired_at TEXT not null,
+                        last_seen_at TEXT,
+                        last_sync_at TEXT,
+                        last_pulled_seq bigint not null default 0,
+                        pending_outbox integer not null default 0,
+                        app_version varchar(50),
+                        revoked_at TEXT
+                    )
+                    """,
+            """
+                    CREATE TABLE IF NOT EXISTS sync_settings (
+                        setting_key varchar(100) primary key,
+                        setting_value TEXT not null
+                    )
+                    """);
 
     private final DataSource dataSource;
 
@@ -43,7 +149,7 @@ public class SqliteSchemaMigration implements ApplicationRunner {
     }
 
     @Override
-    public void run(ApplicationArguments args) throws SQLException {
+    public void afterPropertiesSet() throws Exception {
         migrate();
     }
 
@@ -54,18 +160,38 @@ public class SqliteSchemaMigration implements ApplicationRunner {
     }
 
     private void migrate(Connection connection) throws SQLException {
+        boolean backupRequired = DOMAIN_TABLES.stream().anyMatch(table -> needsMigration(connection, table));
+        if (backupRequired) {
+            backupDatabase(connection);
+        }
+
         boolean autoCommit = connection.getAutoCommit();
         connection.setAutoCommit(false);
         try {
-            boolean changed = false;
-            for (String table : CURRENCY_TABLES) {
-                changed |= migrateTable(connection, table);
+            Map<String, String> periodIds = existingIds(connection, "periods");
+            Map<String, String> fixedExpenseIds = existingIds(connection, "fixed_expenses");
+            Map<String, String> debtIds = existingIds(connection, "debts");
+            Map<String, String> movementIds = existingIds(connection, "movements");
+            Instant migrationTime = Instant.now();
+
+            migrateTable(connection, "periods", CREATE_PERIODS, periodIds, Map.of(), Map.of(), migrationTime);
+            migrateTable(connection, "fixed_expenses", CREATE_FIXED_EXPENSES,
+                    fixedExpenseIds, Map.of(), Map.of(), migrationTime);
+            migrateTable(connection, "debts", CREATE_DEBTS,
+                    debtIds, Map.of(), Map.of(), migrationTime);
+            migrateTable(connection, "movements", CREATE_MOVEMENTS,
+                    movementIds, periodIds, fixedExpenseIds, migrationTime);
+
+            try (Statement statement = connection.createStatement()) {
+                statement.execute(CREATE_PERIODS);
+                statement.execute(CREATE_FIXED_EXPENSES);
+                statement.execute(CREATE_DEBTS);
+                statement.execute(CREATE_MOVEMENTS);
+                for (String sql : SYNC_SCHEMA_STATEMENTS) {
+                    statement.execute(sql);
+                }
             }
-            if (changed) {
-                connection.commit();
-            } else {
-                connection.rollback();
-            }
+            connection.commit();
         } catch (SQLException exception) {
             connection.rollback();
             throw exception;
@@ -74,44 +200,177 @@ public class SqliteSchemaMigration implements ApplicationRunner {
         }
     }
 
-    private boolean migrateTable(Connection connection, String table) throws SQLException {
-        String tableSql = tableSql(connection, table);
-        if (tableSql == null) {
-            return false;
+    private void migrateTable(
+            Connection connection,
+            String table,
+            String createSql,
+            Map<String, String> ownIds,
+            Map<String, String> periodIds,
+            Map<String, String> fixedExpenseIds,
+            Instant migrationTime) throws SQLException {
+        if (!needsMigration(connection, table)) {
+            return;
         }
 
-        Matcher matcher = CURRENCY_CHECK.matcher(tableSql);
-        if (!matcher.find() || matcher.group().toUpperCase(Locale.ROOT).contains("'EUR'")) {
-            return false;
-        }
-
-        String expandedSql = matcher.replaceFirst(Matcher.quoteReplacement(EXPANDED_CURRENCY_CHECK));
-        List<String> columns = columns(connection, table);
         String quotedTable = quote(table);
-        String stagingTable = quote(table + "__before_eur");
-        Long sequence = sequenceValue(connection, table);
-
+        String stagingTable = table + "__legacy_sync";
+        String quotedStagingTable = quote(stagingTable);
         try (Statement statement = connection.createStatement()) {
-            statement.execute("ALTER TABLE " + quotedTable + " RENAME TO " + stagingTable);
-            statement.execute(expandedSql);
+            statement.execute("ALTER TABLE " + quotedTable + " RENAME TO " + quotedStagingTable);
+            statement.execute(createSql);
+        }
 
-            String columnList = String.join(", ", columns.stream().map(this::quote).toList());
-            statement.execute("INSERT INTO " + quotedTable + " (" + columnList + ")"
-                    + " SELECT " + columnList + " FROM " + stagingTable);
-            statement.execute("DROP TABLE " + stagingTable);
+        List<String> newColumns = columns(connection, table);
+        List<String> oldColumns = columns(connection, stagingTable);
+        String columnList = String.join(", ", newColumns.stream().map(this::quote).toList());
+        String placeholders = String.join(", ", newColumns.stream().map(ignored -> "?").toList());
+        String insertSql = "INSERT INTO " + quotedTable + " (" + columnList + ") VALUES (" + placeholders + ")";
 
-            if (sequence != null) {
-                int updated = statement.executeUpdate("UPDATE sqlite_sequence SET seq = " + sequence
-                        + " WHERE name = '" + table + "'");
-                if (updated == 0) {
-                    statement.execute("INSERT INTO sqlite_sequence (name, seq) VALUES ('"
-                            + table + "', " + sequence + ")");
+        try (Statement select = connection.createStatement();
+             ResultSet rows = select.executeQuery("SELECT * FROM " + quotedStagingTable + " ORDER BY id");
+             PreparedStatement insert = connection.prepareStatement(insertSql)) {
+            int rowNumber = 0;
+            while (rows.next()) {
+                String oldId = rows.getString("id");
+                String rowTimestamp = migrationTime.plusMillis(rowNumber++).toString();
+                int parameter = 1;
+                for (String column : newColumns) {
+                    switch (column) {
+                        case "id" -> insert.setString(parameter++, ownIds.get(oldId));
+                        case "period_id" -> insert.setString(parameter++, reference(periodIds, rows.getString(column)));
+                        case "fixed_expense_id" ->
+                                insert.setString(parameter++, reference(fixedExpenseIds, rows.getString(column)));
+                        case "created_at", "updated_at" -> insert.setString(parameter++,
+                                oldColumns.contains(column) ? rows.getString(column) : rowTimestamp);
+                        case "version" -> insert.setLong(parameter++,
+                                oldColumns.contains(column) ? rows.getLong(column) : 1L);
+                        case "deleted_at" -> insert.setString(parameter++,
+                                oldColumns.contains(column) ? rows.getString(column) : null);
+                        case "last_op_id" -> insert.setString(parameter++,
+                                oldColumns.contains(column) ? rows.getString(column) : migrationOperation(table, oldId));
+                        default -> insert.setString(parameter++, rows.getString(column));
+                    }
                 }
+                insert.executeUpdate();
             }
         }
 
-        log.info("Tabla '{}' migrada para admitir la moneda EUR", table);
-        return true;
+        try (Statement statement = connection.createStatement()) {
+            statement.execute("DROP TABLE " + quotedStagingTable);
+        }
+        log.info("Tabla '{}' migrada a UUID y metadatos de sincronización", table);
+    }
+
+    private Map<String, String> existingIds(Connection connection, String table) throws SQLException {
+        Map<String, String> ids = new LinkedHashMap<>();
+        if (tableSql(connection, table) == null) {
+            return ids;
+        }
+        boolean migrate = needsMigration(connection, table);
+        try (Statement statement = connection.createStatement();
+             ResultSet rows = statement.executeQuery("SELECT id FROM " + quote(table) + " ORDER BY id")) {
+            while (rows.next()) {
+                String oldId = rows.getString(1);
+                ids.put(oldId, migrate ? migratedId(table, oldId) : oldId);
+            }
+        }
+        return ids;
+    }
+
+    private String reference(Map<String, String> ids, String oldId) throws SQLException {
+        if (oldId == null) {
+            return null;
+        }
+        String migrated = ids.get(oldId);
+        if (migrated == null) {
+            throw new SQLException("No se encontró la referencia legacy " + oldId + " durante la migración");
+        }
+        return migrated;
+    }
+
+    private boolean needsMigration(Connection connection, String table) {
+        try {
+            String tableSql = tableSql(connection, table);
+            if (tableSql == null) {
+                return false;
+            }
+            List<String> columns = columns(connection, table);
+            if (!columns.containsAll(SYNC_COLUMNS) || !"TEXT".equalsIgnoreCase(columnType(connection, table, "id"))) {
+                return true;
+            }
+            String upperSql = tableSql.toUpperCase();
+            return upperSql.contains("CURRENCY") && upperSql.contains("CHECK") && !upperSql.contains("'EUR'");
+        } catch (SQLException exception) {
+            throw new IllegalStateException("No se pudo inspeccionar la tabla " + table, exception);
+        }
+    }
+
+    private String columnType(Connection connection, String table, String column) throws SQLException {
+        try (Statement statement = connection.createStatement();
+             ResultSet resultSet = statement.executeQuery("PRAGMA table_info(" + quote(table) + ")")) {
+            while (resultSet.next()) {
+                if (column.equals(resultSet.getString("name"))) {
+                    return resultSet.getString("type");
+                }
+            }
+            return null;
+        }
+    }
+
+    private String migratedId(String table, String oldId) {
+        if (isUuid(oldId)) {
+            return oldId;
+        }
+        return UUID.nameUUIDFromBytes((table + ":" + oldId).getBytes(StandardCharsets.UTF_8)).toString();
+    }
+
+    private String migrationOperation(String table, String oldId) {
+        return UUID.nameUUIDFromBytes(("migration:" + table + ":" + oldId).getBytes(StandardCharsets.UTF_8))
+                .toString();
+    }
+
+    private boolean isUuid(String value) {
+        try {
+            UUID.fromString(value);
+            return true;
+        } catch (IllegalArgumentException exception) {
+            return false;
+        }
+    }
+
+    private void backupDatabase(Connection connection) throws SQLException {
+        if (!connection.getAutoCommit()) {
+            log.warn("No se creó respaldo previo porque la conexión ya tiene una transacción activa");
+            return;
+        }
+        String databaseFile = databaseFile(connection);
+        if (databaseFile == null || databaseFile.isBlank() || ":memory:".equals(databaseFile)) {
+            return;
+        }
+        Path source = Path.of(databaseFile).toAbsolutePath();
+        if (!Files.isRegularFile(source)) {
+            return;
+        }
+        String timestamp = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss")
+                .withZone(ZoneOffset.UTC)
+                .format(Instant.now());
+        Path backup = source.resolveSibling(source.getFileName() + ".pre-sync-" + timestamp + ".db");
+        try (Statement statement = connection.createStatement()) {
+            statement.execute("VACUUM INTO " + sqlString(backup.toString()));
+        }
+        log.info("Respaldo previo a la migración creado en {}", backup);
+    }
+
+    private String databaseFile(Connection connection) throws SQLException {
+        try (Statement statement = connection.createStatement();
+             ResultSet resultSet = statement.executeQuery("PRAGMA database_list")) {
+            while (resultSet.next()) {
+                if ("main".equals(resultSet.getString("name"))) {
+                    return resultSet.getString("file");
+                }
+            }
+            return null;
+        }
     }
 
     private String tableSql(Connection connection, String table) throws SQLException {
@@ -135,21 +394,8 @@ public class SqliteSchemaMigration implements ApplicationRunner {
         return columns;
     }
 
-    private Long sequenceValue(Connection connection, String table) throws SQLException {
-        if (!tableExists(connection, "sqlite_sequence")) {
-            return null;
-        }
-        try (PreparedStatement statement = connection.prepareStatement(
-                "SELECT seq FROM sqlite_sequence WHERE name = ?")) {
-            statement.setString(1, table);
-            try (ResultSet resultSet = statement.executeQuery()) {
-                return resultSet.next() ? resultSet.getLong(1) : null;
-            }
-        }
-    }
-
-    private boolean tableExists(Connection connection, String table) throws SQLException {
-        return tableSql(connection, table) != null;
+    private String sqlString(String value) {
+        return "'" + value.replace("'", "''") + "'";
     }
 
     private String quote(String identifier) {

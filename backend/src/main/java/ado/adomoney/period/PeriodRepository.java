@@ -4,10 +4,15 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 
-public interface PeriodRepository extends JpaRepository<Period, Long> {
+public interface PeriodRepository extends JpaRepository<Period, String> {
 
-    boolean existsByStartDate(LocalDate startDate);
+    Optional<Period> findByIdAndDeletedAtIsNull(String id);
 
-    List<Period> findAllByOrderByStartDateAsc();
+    boolean existsByIdAndDeletedAtIsNull(String id);
+
+    boolean existsByStartDateAndDeletedAtIsNull(LocalDate startDate);
+
+    List<Period> findAllByDeletedAtIsNullOrderByStartDateAsc();
 }

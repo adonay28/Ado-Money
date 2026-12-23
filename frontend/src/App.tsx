@@ -15,12 +15,15 @@ import DebtsView from "./debts/DebtsView";
 import ScreenNav, { type Screen } from "./navigation/ScreenNav";
 import PeriodTabs from "./periods/PeriodTabs";
 import PlanView from "./periods/PlanView";
+import SyncIndicator from "./sync/SyncIndicator";
+import SyncView from "./sync/SyncView";
+import useSyncStatus from "./sync/useSyncStatus";
 import Toast from "./Toast";
 
 export default function App() {
   const [status, setStatus] = useState("Conectando con el backend…");
   const [periods, setPeriods] = useState<PeriodResponse[]>([]);
-  const [selectedPeriodId, setSelectedPeriodId] = useState<number | null>(null);
+  const [selectedPeriodId, setSelectedPeriodId] = useState<string | null>(null);
   const [plan, setPlan] = useState<PlanResponse | null>(null);
   const [fixedExpenses, setFixedExpenses] = useState<FixedExpenseResponse[]>([]);
   const [debts, setDebts] = useState<DebtResponse[]>([]);
@@ -28,6 +31,13 @@ export default function App() {
   const [loadingPlan, setLoadingPlan] = useState(false);
   const [planError, setPlanError] = useState("");
   const [toast, setToast] = useState("");
+  const {
+    status: syncStatus,
+    error: syncError,
+    loading: syncLoading,
+    refreshing: syncRefreshing,
+    refresh: refreshSyncStatus,
+  } = useSyncStatus();
 
   useEffect(() => {
     if (!toast) return;
@@ -93,7 +103,7 @@ export default function App() {
     reloadDebts();
   }, [reloadDebts]);
 
-  const loadPlan = useCallback((periodId: number, signal?: AbortSignal) => {
+  const loadPlan = useCallback((periodId: string, signal?: AbortSignal) => {
     setLoadingPlan(true);
     return fetchPlan(periodId, signal)
       .then((nextPlan) => {
@@ -153,6 +163,8 @@ export default function App() {
         <span className="sr-only">{status}</span>
       </div>
 
+      <SyncIndicator status={syncStatus} error={syncError} loading={syncLoading} />
+
       <ScreenNav active={screen} onSelect={setScreen} />
 
       {screen === "planificacion" ? (
@@ -176,8 +188,17 @@ export default function App() {
             onNotify={setToast}
           />
         </>
-      ) : (
+      ) : screen === "deudas" ? (
         <DebtsView debts={debts} onChanged={reloadDebts} onNotify={setToast} />
+      ) : (
+        <SyncView
+          status={syncStatus}
+          error={syncError}
+          loading={syncLoading}
+          refreshing={syncRefreshing}
+          onRefresh={refreshSyncStatus}
+          onNotify={setToast}
+        />
       )}
 
       {toast && <Toast message={toast} onClose={() => setToast("")} />}

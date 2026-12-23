@@ -3,10 +3,15 @@ package ado.adomoney.movement;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.List;
+import java.util.Optional;
 
-public interface MovementRepository extends JpaRepository<Movement, Long> {
+public interface MovementRepository extends JpaRepository<Movement, String> {
 
-    List<Movement> findByPeriodIdOrderByIdAsc(Long periodId);
+    Optional<Movement> findByIdAndDeletedAtIsNull(String id);
 
-    boolean existsByFixedExpenseIdAndPeriodId(Long fixedExpenseId, Long periodId);
+    List<Movement> findByDeletedAtIsNullOrderByCreatedAtAsc();
+
+    List<Movement> findByPeriodIdAndDeletedAtIsNullOrderByCreatedAtAsc(String periodId);
+
+    boolean existsByFixedExpenseIdAndPeriodIdAndDeletedAtIsNull(String fixedExpenseId, String periodId);
 }

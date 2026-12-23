@@ -28,7 +28,7 @@ public record CreateMovementRequest(
         @DecimalMin(value = "0.0", inclusive = false, message = "La tasa debe ser mayor que cero")
         BigDecimal exchangeRateCop,
 
-        Long periodId) {
+        String periodId) {
 
     @JsonIgnore
     @AssertTrue(message = "La tasa COP es obligatoria para movimientos en moneda extranjera")

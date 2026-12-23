@@ -1,7 +1,9 @@
 package ado.adomoney.debt;
 
 import ado.adomoney.movement.MovementConversionService;
-import org.springframework.data.domain.Sort;
+import ado.adomoney.sync.ChangeLogService;
+import ado.adomoney.sync.ChangeOperation;
+import ado.adomoney.sync.SyncEntityTypes;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -13,15 +15,20 @@ public class DebtService {
 
     private final DebtRepository repository;
     private final MovementConversionService conversionService;
+    private final ChangeLogService changeLogService;
 
-    public DebtService(DebtRepository repository, MovementConversionService conversionService) {
+    public DebtService(
+            DebtRepository repository,
+            MovementConversionService conversionService,
+            ChangeLogService changeLogService) {
         this.repository = repository;
         this.conversionService = conversionService;
+        this.changeLogService = changeLogService;
     }
 
     @Transactional(readOnly = true)
     public List<DebtResponse> list() {
-        return repository.findAll(Sort.by(Sort.Direction.ASC, "id")).stream()
+        return repository.findByDeletedAtIsNullOrderByCreatedAtAsc().stream()
                 .map(this::toResponse)
                 .toList();
     }
@@ -35,12 +42,14 @@ public class DebtService {
                 storedRate(request),
                 toCop(request));
 
-        return toResponse(repository.saveAndFlush(debt));
+        Debt saved = repository.saveAndFlush(debt);
+        changeLogService.recordLocal(SyncEntityTypes.DEBT, saved, ChangeOperation.UPSERT);
+        return toResponse(saved);
     }
 
     @Transactional
-    public DebtResponse update(Long id, CreateDebtRequest request) {
-        Debt debt = repository.findById(id)
+    public DebtResponse update(String id, CreateDebtRequest request) {
+        Debt debt = repository.findByIdAndDeletedAtIsNull(id)
                 .orElseThrow(() -> new DebtNotFoundException(id));
 
         debt.update(
@@ -49,16 +58,20 @@ public class DebtService {
                 request.currency(),
                 storedRate(request),
                 toCop(request));
+        debt.markUpdated();
 
-        return toResponse(repository.saveAndFlush(debt));
+        Debt saved = repository.saveAndFlush(debt);
+        changeLogService.recordLocal(SyncEntityTypes.DEBT, saved, ChangeOperation.UPSERT);
+        return toResponse(saved);
     }
 
     @Transactional
-    public void delete(Long id) {
-        if (!repository.existsById(id)) {
-            throw new DebtNotFoundException(id);
-        }
-        repository.deleteById(id);
+    public void delete(String id) {
+        Debt debt = repository.findByIdAndDeletedAtIsNull(id)
+                .orElseThrow(() -> new DebtNotFoundException(id));
+        debt.markDeleted();
+        Debt saved = repository.saveAndFlush(debt);
+        changeLogService.recordLocal(SyncEntityTypes.DEBT, saved, ChangeOperation.DELETE);
     }
 
     private BigDecimal toCop(CreateDebtRequest request) {

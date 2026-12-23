@@ -6,7 +6,7 @@ import FixedExpenseDialog from "./FixedExpenseDialog";
 
 interface FixedExpensesPanelProps {
   fixedExpenses: FixedExpenseResponse[];
-  appliedIds: Set<number>;
+  appliedIds: Set<string>;
   canApply: boolean;
   onApply: (fixedExpense: FixedExpenseResponse) => void;
   onChanged: () => void;
