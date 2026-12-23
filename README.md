@@ -252,7 +252,7 @@ npm run lint
 cd ../mobile
 flutter analyze
 flutter test
-flutter build apk --debug
+flutter build apk --release
 ```
 
 Resultado verificado el 2026-12-23:
@@ -261,7 +261,7 @@ Resultado verificado el 2026-12-23:
 - Build y lint del frontend correctos.
 - 22 pruebas unitarias/widget de Flutter en verde y análisis estático sin incidencias.
 - Integración real Dart ↔ Spring Boot en verde: emparejamiento, pull inicial, gasto offline, push/pull, conversión canónica y heartbeat.
-- APK Android de depuración compilada correctamente; la interfaz todavía debe probarse en un dispositivo físico o emulador.
+- APK Android release `0.1.0` con icono propio e instalable; la interfaz todavía debe probarse en un dispositivo físico o emulador.
 - Arranque real con SQLite y `ddl-auto=validate`, `GET /api/health` y flujo HTTP de sincronización verificados.
 
 Los tests usan SQLite en memoria o archivos temporales y no deben tocar la base de datos real del usuario.
