@@ -15,6 +15,7 @@ public class ChangeLogEntry {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "seq", columnDefinition = "INTEGER")
     private Long seq;
 
     @Column(name = "entity", nullable = false, length = 40)
