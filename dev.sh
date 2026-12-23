@@ -77,7 +77,11 @@ if ! curl -fsS http://localhost:$BACKEND_PORT/api/health >/dev/null 2>&1; then
   exit 1
 fi
 
-if [ ! -d "$ROOT/frontend/node_modules" ]; then
+NPM_LOCK="$ROOT/frontend/node_modules/.package-lock.json"
+if [ ! -d "$ROOT/frontend/node_modules" ] \
+  || [ ! -f "$NPM_LOCK" ] \
+  || [ "$ROOT/frontend/package.json" -nt "$NPM_LOCK" ] \
+  || [ "$ROOT/frontend/package-lock.json" -nt "$NPM_LOCK" ]; then
   echo "→ Instalando dependencias del frontend…"
   (cd "$ROOT/frontend" && npm install)
 fi
