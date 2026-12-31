@@ -3,7 +3,15 @@ import { fetchSyncStatus, type SyncStatusResponse } from "../api";
 
 const POLL_INTERVAL_MS = 5000;
 
-export default function useSyncStatus() {
+export interface SyncState {
+  status: SyncStatusResponse | null;
+  error: string;
+  loading: boolean;
+  refreshing: boolean;
+  refresh: () => Promise<void>;
+}
+
+export default function useSyncStatus(): SyncState {
   const [status, setStatus] = useState<SyncStatusResponse | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);

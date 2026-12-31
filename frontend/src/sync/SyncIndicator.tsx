@@ -1,36 +1,29 @@
-import type { SyncStatusResponse } from "../api";
+import { PhoneIcon } from "../ui/icons";
+import type { SyncState } from "./useSyncStatus";
 
-interface SyncIndicatorProps {
-  status: SyncStatusResponse | null;
-  error: string;
-  loading: boolean;
+function describe({ status, error, loading }: SyncState): { tone: string; label: string } {
+  if (status) {
+    if (status.devices.some((device) => device.connected)) {
+      return { tone: "connected", label: "Android conectado" };
+    }
+    return status.devices.length > 0
+      ? { tone: "disconnected", label: "Android desconectado" }
+      : { tone: "unpaired", label: "Android sin emparejar" };
+  }
+  if (loading) return { tone: "unpaired", label: "Comprobando Android…" };
+  return error
+    ? { tone: "error", label: "Estado de Android no disponible" }
+    : { tone: "unpaired", label: "Android sin emparejar" };
 }
 
-export default function SyncIndicator({ status, error, loading }: SyncIndicatorProps) {
-  const devices = status?.devices ?? [];
-  const connected = devices.some((device) => device.connected);
-
-  const label = connected
-    ? "Android: Conectado"
-    : devices.length > 0
-      ? "Android: Desconectado"
-      : loading && !status
-        ? "Android: Comprobando estado…"
-        : error && !status
-          ? "Android: Estado no disponible"
-          : "Android: Sin emparejar";
-  const tone = connected ? "ok" : devices.length > 0 || (error && !status) ? "error" : "pending";
+export default function SyncIndicator({ sync }: { sync: SyncState }) {
+  const { tone, label } = describe(sync);
 
   return (
-    <div
-      className="status-indicator android-status-indicator"
-      title={label}
-      data-tooltip={label}
-      aria-live="polite"
-    >
-      <span className="android-status-label" aria-hidden="true">Android</span>
-      <span className={`status-dot ${tone}`} aria-hidden="true" />
-      <span className="sr-only">{label}</span>
-    </div>
+    <p className={`sync-status ${tone}`} role="status" title={label}>
+      <span className="status-dot" aria-hidden="true" />
+      <PhoneIcon />
+      <span className="status-text">{label}</span>
+    </p>
   );
 }
