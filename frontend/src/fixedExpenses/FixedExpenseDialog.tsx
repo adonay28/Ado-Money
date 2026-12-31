@@ -1,12 +1,14 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import {
   createFixedExpense,
   updateFixedExpense,
   type CreateFixedExpenseRequest,
   type FixedExpenseResponse,
-  type MovementCurrency,
 } from "../api";
-import { parseAmountInput } from "../format";
+import { parseAmountInput, toAmountInput } from "../format";
+import { RepeatIcon } from "../ui/icons";
+import Modal, { ModalActions } from "../ui/Modal";
+import MoneyFields, { type MoneyValue } from "../ui/MoneyFields";
 
 interface FixedExpenseDialogProps {
   fixedExpense?: FixedExpenseResponse;
@@ -16,21 +18,13 @@ interface FixedExpenseDialogProps {
 
 export default function FixedExpenseDialog({ fixedExpense, onClose, onSaved }: FixedExpenseDialogProps) {
   const [description, setDescription] = useState(fixedExpense?.description ?? "");
-  const [amount, setAmount] = useState(
-    fixedExpense ? String(fixedExpense.originalAmount) : "",
-  );
-  const [currency, setCurrency] = useState<MovementCurrency>(fixedExpense?.currency ?? "COP");
+  const [money, setMoney] = useState<MoneyValue>({
+    amount: toAmountInput(fixedExpense?.originalAmount),
+    currency: fixedExpense?.currency ?? "COP",
+    rate: "",
+  });
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
-
-  useEffect(() => {
-    function handleKey(event: KeyboardEvent): void {
-      if (event.key === "Escape") onClose();
-    }
-
-    window.addEventListener("keydown", handleKey);
-    return () => window.removeEventListener("keydown", handleKey);
-  }, [onClose]);
 
   function handleSubmit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault();
@@ -39,8 +33,8 @@ export default function FixedExpenseDialog({ fixedExpense, onClose, onSaved }: F
 
     const payload: CreateFixedExpenseRequest = {
       description: description.trim(),
-      originalAmount: parseAmountInput(amount),
-      currency,
+      originalAmount: parseAmountInput(money.amount),
+      currency: money.currency,
     };
 
     const save = fixedExpense
@@ -63,86 +57,41 @@ export default function FixedExpenseDialog({ fixedExpense, onClose, onSaved }: F
   }
 
   return (
-    <div
-      className="modal-backdrop"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose();
-      }}
+    <Modal
+      title={fixedExpense ? "Editar gasto fijo" : "Agregar gasto fijo"}
+      description="Guárdalo una vez y asígnalo a cada quincena cuando corresponda."
+      icon={<RepeatIcon />}
+      tone="expense"
+      busy={submitting}
+      onClose={onClose}
     >
-      <div className="modal" role="dialog" aria-modal="true" aria-labelledby="fixed-expense-dialog-title">
-        <div className="modal-header">
-          <div>
-            <p className="label">{fixedExpense ? "Editar gasto fijo" : "Nuevo gasto fijo"}</p>
-            <h2 id="fixed-expense-dialog-title">
-              {fixedExpense ? "Editar gasto repetible" : "Agregar gasto repetible"}
-            </h2>
+      <form onSubmit={handleSubmit}>
+        <div className="form-grid">
+          <div className="field field-full">
+            <label htmlFor="fixed-expense-description">Descripción</label>
+            <input
+              id="fixed-expense-description"
+              type="text"
+              required
+              maxLength={255}
+              data-autofocus
+              placeholder="Ej. Arriendo, internet, gimnasio"
+              value={description}
+              onChange={(event) => setDescription(event.target.value)}
+            />
           </div>
-          <button className="icon-button" type="button" aria-label="Cerrar" onClick={onClose}>
-            ×
-          </button>
+          <MoneyFields value={money} onChange={setMoney} withRate={false} />
         </div>
 
-        <form className="movement-form" onSubmit={handleSubmit}>
-          <div className="form-grid">
-            <div className="field field-full">
-              <label htmlFor="fixed-expense-description">Descripción</label>
-              <input
-                id="fixed-expense-description"
-                type="text"
-                required
-                maxLength={255}
-                placeholder="Ej. Arriendo, internet, gimnasio"
-                value={description}
-                onChange={(event) => setDescription(event.target.value)}
-              />
-            </div>
-
-            <div className="field">
-              <label htmlFor="fixed-expense-amount">Importe</label>
-              <input
-                id="fixed-expense-amount"
-                type="text"
-                inputMode="decimal"
-                required
-                placeholder="0"
-                value={amount}
-                onChange={(event) => setAmount(event.target.value)}
-              />
-              <p className="field-hint">Miles con punto y decimales con coma.</p>
-            </div>
-
-            <div className="field">
-              <label htmlFor="fixed-expense-currency">Moneda</label>
-              <select
-                id="fixed-expense-currency"
-                value={currency}
-                onChange={(event) => setCurrency(event.target.value as MovementCurrency)}
-              >
-                <option value="COP">COP</option>
-                <option value="USD">USD</option>
-                <option value="EUR">EUR</option>
-              </select>
-            </div>
-          </div>
-
-          {currency !== "COP" && (
-            <p className="field-hint">
-              La tasa COP por {currency} se pedirá al asignar este gasto a una quincena.
-            </p>
-          )}
-
-          <div className="actions">
-            <button className="button" type="submit" disabled={submitting}>
-              {submitting ? "Guardando…" : fixedExpense ? "Guardar cambios" : "Guardar gasto fijo"}
-            </button>
-            <button className="button secondary" type="button" onClick={onClose} disabled={submitting}>
-              Cancelar
-            </button>
-          </div>
-
-          {error && <p className="form-error" role="alert">{error}</p>}
-        </form>
-      </div>
-    </div>
+        {error && <p className="form-error" role="alert">{error}</p>}
+        <ModalActions
+          submitLabel={fixedExpense ? "Guardar cambios" : "Guardar gasto fijo"}
+          busyLabel="Guardando…"
+          busy={submitting}
+          tone="expense"
+          onCancel={onClose}
+        />
+      </form>
+    </Modal>
   );
 }

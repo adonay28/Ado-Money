@@ -76,8 +76,12 @@ Valores temporales del scaffold que no son decisiones de negocio:
 - React + Vite + TypeScript.
 - Proxy `/api` hacia `http://localhost:8080`.
 - Cliente HTTP con salud, movimientos, periodos y planes.
-- Pantalla de estado del backend.
-- Menú superior horizontal de quincenas, con opción de crear la primera manualmente.
+- Cabecera con logo, menú de secciones (plegable en móvil) y estado del backend.
+- Tema oscuro verde y naranja definido con variables en `frontend/src/index.css`; componentes compartidos en `frontend/src/ui/` (popup sobre `<dialog>`, menú de acciones, campos de dinero, estados vacío/carga/error).
+- Tira horizontal de quincenas con flechas para pasar a la anterior o la siguiente y popup para crearlas manualmente; propone como inicio el día siguiente a la última.
+- Variación frente a la quincena anterior y tendencia del saldo, calculadas en el frontend con `GET /api/movements`. Si la base es cero o negativa se muestra la diferencia en COP en vez de un porcentaje.
+- Filtro por tipo y paginación de 8 movimientos, ambos en el frontend.
+- En los campos de importe, un único punto seguido de 3 cifras son miles (`850.000` = 850000); `4000.55` y `0.125` siguen siendo decimales.
 - Vista de la quincena vigente o más cercana con ingresos, gastos y saldo en COP.
 - Botones separados para agregar ingresos y gastos; cada uno abre un popup con el formulario.
 - Formulario con selector COP/USD/EUR y tasa condicional para moneda extranjera, reutilizado para crear y editar.
