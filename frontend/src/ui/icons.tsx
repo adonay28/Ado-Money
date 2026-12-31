@@ -61,6 +61,15 @@ export const CardIcon = createIcon(
 export const CoinsIcon = createIcon(
   <path d="M9 4a5 5 0 1 0 0 10A5 5 0 0 0 9 4ZM16.5 9.3A5.5 5.5 0 1 1 9.6 17" />,
 );
+export const SyncIcon = createIcon(
+  <path d="M20 11a8 8 0 0 0-14.3-4L4 9M4 4v5h5M4 13a8 8 0 0 0 14.3 4L20 15M20 20v-5h-5" />,
+);
+export const PhoneIcon = createIcon(
+  <path d="M8 3h8a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1ZM11 18h2" />,
+);
+export const UnlinkIcon = createIcon(
+  <path d="M10 7H7a5 5 0 0 0 0 10h3M14 7h3a5 5 0 0 1 3.5 8.5M14 17h1M4 4l16 16" />,
+);
 
 export function MoreIcon() {
   return (

@@ -13,11 +13,11 @@ export interface CreateMovementRequest {
   originalAmount: string;
   currency: MovementCurrency;
   exchangeRateCop?: string;
-  periodId?: number;
+  periodId?: string;
 }
 
 export interface MovementResponse {
-  id: number;
+  id: string;
   type: MovementType;
   date: string | null;
   description: string;
@@ -25,12 +25,12 @@ export interface MovementResponse {
   currency: MovementCurrency;
   exchangeRateCop: number | null;
   amountCop: number;
-  periodId: number | null;
-  fixedExpenseId: number | null;
+  periodId: string | null;
+  fixedExpenseId: string | null;
 }
 
 export interface FixedExpenseResponse {
-  id: number;
+  id: string;
   description: string;
   originalAmount: number;
   currency: MovementCurrency;
@@ -43,12 +43,12 @@ export interface CreateFixedExpenseRequest {
 }
 
 export interface ApplyFixedExpenseRequest {
-  periodId: number;
+  periodId: string;
   exchangeRateCop?: string;
 }
 
 export interface DebtResponse {
-  id: number;
+  id: string;
   description: string;
   originalAmount: number;
   currency: MovementCurrency;
@@ -64,7 +64,7 @@ export interface CreateDebtRequest {
 }
 
 export interface PeriodResponse {
-  id: number;
+  id: string;
   startDate: string;
   endDate: string;
 }
@@ -74,13 +74,39 @@ export interface CreatePeriodRequest {
 }
 
 export interface PlanResponse {
-  periodId: number;
+  periodId: string;
   startDate: string;
   endDate: string;
   incomeCop: number;
   expensesCop: number;
   balanceCop: number;
   movements: MovementResponse[];
+}
+
+export interface PairingSessionResponse {
+  pairingToken: string;
+  expiresAt: string;
+  qrPayload: string;
+}
+
+export interface SyncDevice {
+  deviceId: string;
+  deviceName: string;
+  connected: boolean;
+  lastSeenAt: string | null;
+  lastSyncAt: string | null;
+  lastPulledSeq: number;
+  pendingOutbox: number;
+  appVersion: string | null;
+}
+
+export interface SyncStatusResponse {
+  hostId: string;
+  port: number;
+  mdnsService: string;
+  mdnsAdvertising: boolean;
+  lanUrls: string[];
+  devices: SyncDevice[];
 }
 
 interface ApiErrorBody {
@@ -137,7 +163,7 @@ export function createMovement(
 }
 
 export function updateMovement(
-  id: number,
+  id: string,
   movement: CreateMovementRequest,
   signal?: AbortSignal,
 ): Promise<MovementResponse> {
@@ -149,7 +175,7 @@ export function updateMovement(
   });
 }
 
-export function deleteMovement(id: number, signal?: AbortSignal): Promise<void> {
+export function deleteMovement(id: string, signal?: AbortSignal): Promise<void> {
   return request<void>(`/api/movements/${id}`, { method: "DELETE", signal });
 }
 
@@ -174,8 +200,8 @@ export function createPeriod(
   });
 }
 
-export function fetchPlan(periodId: number, signal?: AbortSignal): Promise<PlanResponse> {
-  return request<PlanResponse>(`/api/plan?periodId=${periodId}`, { signal });
+export function fetchPlan(periodId: string, signal?: AbortSignal): Promise<PlanResponse> {
+  return request<PlanResponse>(`/api/plan?periodId=${encodeURIComponent(periodId)}`, { signal });
 }
 
 export function fetchFixedExpenses(signal?: AbortSignal): Promise<FixedExpenseResponse[]> {
@@ -195,7 +221,7 @@ export function createFixedExpense(
 }
 
 export function updateFixedExpense(
-  id: number,
+  id: string,
   fixedExpense: CreateFixedExpenseRequest,
   signal?: AbortSignal,
 ): Promise<FixedExpenseResponse> {
@@ -207,12 +233,12 @@ export function updateFixedExpense(
   });
 }
 
-export function deleteFixedExpense(id: number, signal?: AbortSignal): Promise<void> {
+export function deleteFixedExpense(id: string, signal?: AbortSignal): Promise<void> {
   return request<void>(`/api/fixed-expenses/${id}`, { method: "DELETE", signal });
 }
 
 export function applyFixedExpense(
-  id: number,
+  id: string,
   requestBody: ApplyFixedExpenseRequest,
   signal?: AbortSignal,
 ): Promise<MovementResponse> {
@@ -241,7 +267,7 @@ export function createDebt(
 }
 
 export function updateDebt(
-  id: number,
+  id: string,
   debt: CreateDebtRequest,
   signal?: AbortSignal,
 ): Promise<DebtResponse> {
@@ -253,6 +279,24 @@ export function updateDebt(
   });
 }
 
-export function deleteDebt(id: number, signal?: AbortSignal): Promise<void> {
+export function deleteDebt(id: string, signal?: AbortSignal): Promise<void> {
   return request<void>(`/api/debts/${id}`, { method: "DELETE", signal });
+}
+
+export function createPairingSession(signal?: AbortSignal): Promise<PairingSessionResponse> {
+  return request<PairingSessionResponse>("/api/sync/pairing-sessions", {
+    method: "POST",
+    signal,
+  });
+}
+
+export function fetchSyncStatus(signal?: AbortSignal): Promise<SyncStatusResponse> {
+  return request<SyncStatusResponse>("/api/sync/status", { signal });
+}
+
+export function revokeSyncDevice(deviceId: string, signal?: AbortSignal): Promise<void> {
+  return request<void>(`/api/sync/devices/${encodeURIComponent(deviceId)}`, {
+    method: "DELETE",
+    signal,
+  });
 }

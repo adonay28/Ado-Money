@@ -16,7 +16,7 @@ public class PlanController {
     }
 
     @GetMapping
-    public PlanResponse get(@RequestParam Long periodId) {
+    public PlanResponse get(@RequestParam String periodId) {
         return service.getPlan(periodId);
     }
 }

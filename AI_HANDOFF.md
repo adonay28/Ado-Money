@@ -31,6 +31,9 @@ El código vive fuera de la bóveda. La app no debe leer ni escribir notas de Ob
 | Gastos fijos | Se configuran en la app, incluida su frecuencia |
 | Deudas | Confirmado el 2026-11-27: se guardan en SQLite desde una pantalla propia con descripción, importe y moneda; la tasa COP correspondiente se captura al registrar la deuda |
 | Ingresos | Registro manual desde la app |
+| Sincronización | Local-first y LAN-only, confirmada el 2026-12-23: SQLite del escritorio autoritativo, Flutter Android con SQLite/outbox, QR, mDNS y sin base en la nube |
+| IDs y conflictos | UUID en todas las entidades, soft deletes con `deleted_at`, `version`, LWW con `updated_at` y desempate por `last_op_id` |
+| Cliente Android v1 | Revisar réplicas locales y agregar gastos offline en COP/USD/EUR; sync al abrir y manual, sin sync en segundo plano |
 
 No consultar tasas de cambio externas. No crear periodos futuros automáticamente.
 
@@ -57,7 +60,7 @@ Valores temporales del scaffold que no son decisiones de negocio:
 - `AdoMoneyApplication`.
 - Configuración de SQLite y perfil de test con SQLite en memoria.
 - `GET /api/health`.
-- CORS para el frontend local, incluidos los puertos 5173 y 5174.
+- CORS para el frontend local en cualquier puerto de `localhost` o `127.0.0.1` (Vite elige otro puerto si 5173 está ocupado); los orígenes LAN no se permiten.
 - Test de contexto y endpoint de salud.
 - Entidad `Movement`, repositorio, DTOs, servicio de conversión y servicio de movimientos.
 - `POST/GET /api/movements`, `PUT /api/movements/{id}` y `DELETE /api/movements/{id}`.
@@ -70,6 +73,12 @@ Valores temporales del scaffold que no son decisiones de negocio:
 - Manejo de errores de validación con respuestas 400, quincena, gasto fijo o deuda inexistente con 404 y gasto fijo ya asignado con 409.
 - Entidad `Debt`, repositorio, DTOs y servicio de deudas; conserva importe y moneda originales, captura la tasa para USD o EUR y calcula `amountCop` con 2 decimales mediante `HALF_UP`.
 - `GET/POST /api/debts` y `PUT/DELETE /api/debts/{id}`.
+- Todas las entidades usan UUID y metadatos `created_at`, `updated_at`, `version`, `deleted_at`, `last_op_id`; las referencias también se migraron a UUID.
+- Migración pre-Hibernate de bases legacy con respaldo `.pre-sync-*.db`, preservación de referencias e importes, y `ddl-auto=validate` en ejecución normal.
+- `sync_change_log` monotónico, baseline de datos existentes, tombstones y pulls paginados.
+- `POST /api/sync/pairing-sessions`, `POST /api/sync/pair`, `POST /api/sync/push`, `GET /api/sync/changes`, `POST /api/sync/heartbeat`, `GET /api/sync/status` y `DELETE /api/sync/devices/{id}`.
+- Idempotencia persistente por `opId`, LWW, hashes SHA-256 de tokens por dispositivo y filtros que impiden acceso remoto a CRUD/administración fuera de `/api/sync`.
+- Anuncio `_ado-money._tcp.local.` mediante JmDNS, con fallback manual IP:puerto. Antes de iniciar JmDNS se comprueba la ruta de multidifusión por cada IPv4 LAN; si ninguna es alcanzable, el estado mDNS queda inactivo en lugar de anunciar un servicio inalcanzable.
 
 ### Frontend
 
@@ -95,8 +104,21 @@ Valores temporales del scaffold que no son decisiones de negocio:
 - Diálogo de tasa COP al asignar un gasto fijo en USD o EUR.
 - La pantalla initial se centra en la planificación; se retiraron las tarjetas informativas del pie.
 - Notificación breve de éxito al crear o editar movimientos, eliminar movimientos, crear quincenas y asignar gastos fijos.
-- Menú de secciones para alternar entre planificación y deudas.
+- Menú de secciones para alternar entre planificación, deudas y sincronización.
 - Pantalla de deudas con alta, edición, eliminación, tasa condicional para moneda extranjera y total en COP.
+- IDs UUID como strings en TypeScript, incluidos drag-and-drop y referencias de gastos fijos.
+- Sección «Sincronización» con QR, direcciones LAN, mDNS, dispositivos, última actividad/sincronización, outbox, cursor y revocación.
+- Indicador global Android conectado/desconectado/sin emparejar; «conectado» significa heartbeat o sync en los últimos 90 segundos.
+
+### Android Flutter
+
+- Proyecto `mobile/` con réplicas SQLite de periodos, movimientos, gastos fijos y deudas.
+- `outbox_queue(op_id, entity, op_type, payload, client_ts, status, last_error)` y `sync_state`.
+- Alta de gasto y outbox en una sola transacción; UUID/opId estables, importes decimales como strings y cálculo offline con `Decimal`.
+- Sync al abrir y manual: push primero, ACK/retry idempotente, pull paginado y cursor transaccional, heartbeat cada 30 segundos en foreground.
+- Emparejamiento QR con `flutter_secure_storage`, descubrimiento mDNS best-effort IPv4 y fallback manual completo.
+- UI en español para planificación, gastos offline, réplicas de gastos fijos/deudas y estados pendiente/sincronizado/error.
+- 22 pruebas unitarias/widget, análisis estático limpio, integración real Dart ↔ Spring Boot y APK release `0.1.0` con icono propio compilada. Falta probar la interfaz en dispositivo/emulador.
 
 ## 6. Arquitectura objetivo
 
@@ -109,7 +131,8 @@ backend/src/main/java/ado/adomoney/
 ├── period/         # creación manual de quincenas
 ├── fixedexpense/   # gastos fijos repetibles
 ├── debt/           # deudas para recordar
-└── persistence/    # configuración SQLite
+├── sync/           # pairing, changelog, push/pull, heartbeat y mDNS
+└── persistence/    # metadatos comunes y configuración SQLite
 
 frontend/src/
 ├── api.ts
@@ -118,7 +141,15 @@ frontend/src/
 ├── periods/
 ├── fixedExpenses/
 ├── debts/
+├── sync/
 └── navigation/
+
+mobile/lib/
+├── data/       # SQLite local, outbox y credenciales seguras
+├── models/
+├── services/   # HTTP LAN, mDNS y motor de sync
+├── state/
+└── ui/
 ```
 
 Mantener controladores delgados. La lógica de conversión, fechas y asignación de gastos fijos debe vivir en servicios testeables.
@@ -179,6 +210,13 @@ Reglas importantes:
 - `GET/POST /api/debts`
 - `PUT/DELETE /api/debts/{id}`
 - `GET /api/plan?periodId=...`
+- `POST /api/sync/pairing-sessions`
+- `POST /api/sync/pair`
+- `POST /api/sync/push`
+- `GET /api/sync/changes?deviceId=...&since=...&limit=...`
+- `POST /api/sync/heartbeat`
+- `GET /api/sync/status`
+- `DELETE /api/sync/devices/{id}`
 
 Validaciones mínimas:
 
@@ -272,6 +310,19 @@ Criterio de aceptación implementado: el usuario agrega gastos repetibles, los v
 
 Criterio de aceptación: el usuario cambia a la sección «Deudas», registra deudas en COP, USD o EUR, ve su equivalente en COP y puede editarlas o eliminarlas.
 
+### Hito 7 — Local-first y sincronización LAN — completado el 2026-12-23
+
+- [x] Migrar IDs y referencias a UUID sin perder datos, añadiendo respaldo previo y validación del esquema.
+- [x] Añadir metadatos de sync, soft deletes y changelog transaccional con baseline para datos existentes.
+- [x] Implementar push idempotente por `opId`, LWW, pull paginado por `seq` y conversión COP autoritativa en el host.
+- [x] Emparejar por QR de un solo uso y tokens por dispositivo, almacenando solo hashes en el host.
+- [x] Anunciar el host por mDNS y ofrecer fallback manual IP:puerto.
+- [x] Mostrar QR, red y estado de Android en escritorio; heartbeat en foreground en lugar de WebSocket.
+- [x] Crear Flutter Android con SQLite local, outbox atómico, gastos offline, sync al abrir/manual y réplicas de las cuatro entidades.
+- [x] Verificar backend, frontend, Flutter, integración real Dart ↔ Spring Boot y compilación de APK release `0.1.0` con icono propio.
+
+Criterio de aceptación: un Android emparejado puede revisar su réplica y registrar un gasto sin conexión; al recuperar LAN, la misma operación se confirma una sola vez, el teléfono recibe el estado canónico y el escritorio muestra su actividad. La interfaz Android todavía requiere validación manual en dispositivo/emulador.
+
 ## 10. Estrategia de pruebas
 
 Backend:
@@ -282,6 +333,9 @@ Backend:
 - Tests de gastos fijos: alta, validación, edición, eliminación, asignación COP/USD/EUR, tasa obligatoria, duplicados por quincena y quincenas o gastos inexistentes.
 - Tests de deudas: alta, listado, validación, conversión COP/USD/EUR con redondeo, edición, eliminación e ids inexistentes.
 - Test de contexto con SQLite en memoria.
+- Migración legacy con IDs/referencias preservadas, respaldo y ejecución idempotente.
+- Pairing de un solo uso, Bearer tokens, límites LAN, revocación y heartbeat.
+- Reintento duplicado sin nueva entidad ni changelog, LWW stale, tombstones y conversión decimal en payloads.
 - No usar la base de datos real del usuario en los tests.
 
 Frontend:
@@ -289,6 +343,13 @@ Frontend:
 - Build de TypeScript y Vite en cada cambio.
 - Probar manualmente los formularios y los errores de API.
 - Añadir pruebas de componentes cuando exista lógica financiera relevante.
+
+Android:
+
+- `flutter analyze` y `flutter test` después de cada cambio.
+- Probar atomicidad gasto/outbox, reintentos con el mismo `opId`, cursores, páginas, tombstones y decimales.
+- La prueba opt-in `host_integration_test.dart` debe usar un host con SQLite temporal, nunca la base personal.
+- Compilar APK y validar manualmente QR, mDNS/fallback y modo offline en dispositivo antes de cerrar el hito de experiencia móvil.
 
 Comandos:
 
@@ -299,6 +360,12 @@ mvn test
 cd ../frontend
 npm install
 npm run build
+npm run lint
+
+cd ../mobile
+flutter analyze
+flutter test
+flutter build apk --release
 ```
 
 ## 11. Guardrails
@@ -313,8 +380,6 @@ npm run build
 
 ## 12. Próxima acción recomendada
 
-Los hitos 1 y 2 quedaron completados y verificados el 2026-11-25. El 2026-11-27 se agregó la asignación manual de gastos fijos y, a continuación, el menú de secciones con la pantalla de deudas: 50 pruebas de backend en verde, `npm run build` y `npm run lint` correctos, y verificación real de `/api/health`, `/api/debts`, la conversión COP/USD/EUR de deudas y el rechazo de deudas en moneda extranjera sin tasa (400), usando una base SQLite temporal.
+El 2026-12-23 quedó implementada la arquitectura local-first LAN completa: 66 pruebas de backend, build/lint de frontend, 22 pruebas Flutter, integración real Dart ↔ Spring Boot y APK release `0.1.0` con icono propio en verde. Se verificó el arranque con SQLite real y `ddl-auto=validate`, el flujo HTTP idempotente y el estado conectado en escritorio. Las bases temporales de integración no contienen datos personales.
 
-También el 2026-11-27 se corrigió el error al guardar deudas en EUR sobre bases SQLite creadas antes del soporte de EUR: Hibernate no modifica los `CHECK` existentes, así que al arrancar se reconstruyen `movements`, `debts` y `fixed_expenses` para admitir EUR, conservando filas y secuencias. Quedaron 61 pruebas de backend en verde.
-
-Siguiente hito sugerido: definir con el usuario si los gastos fijos necesitan frecuencia y generación automática, además de desactivación lógica. Después, actualizar `Seguimiento_Finanzas_Personales.md` y `98_Logs_IA/log_actividad.md` en la bóveda desde fuera de la app.
+Siguiente acción recomendada: probar la APK y el QR en un Android real con el host de desarrollo, incluyendo alta offline, recuperación de LAN, pérdida de ACK y cambio de IP/mDNS. Después se puede retomar la decisión pendiente sobre frecuencia automática de gastos fijos. No actualizar Graphify salvo petición explícita del usuario.

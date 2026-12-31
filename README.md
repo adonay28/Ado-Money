@@ -22,10 +22,13 @@ Scaffold inicial creado y verificado el 2026-11-25, ampliado el mismo día con e
 - Tasa COP por la moneda extranjera capturada al asignar un gasto fijo en USD o EUR; no se guarda en la plantilla.
 - Protección contra asignar dos veces el mismo gasto fijo en una quincena.
 - Notificación breve de éxito al crear, editar o eliminar movimientos, crear quincenas y asignar gastos fijos.
-- Tema oscuro verde y naranja, adaptado a escritorio y móvil, con menú de secciones para alternar entre la planificación y las deudas.
+- Tema oscuro verde y naranja, adaptado a escritorio y móvil, con menú de secciones para alternar entre la planificación, las deudas y la sincronización.
 - Variación de ingresos, gastos y saldo frente a la quincena anterior, calculada con los movimientos ya registrados.
 - Filtro por tipo y paginación en la tabla de movimientos.
 - Pantalla de deudas para recordar: alta, edición, eliminación y total en COP.
+- IDs UUID, borrado lógico y changelog monotónico para sincronización incremental.
+- Sincronización local-first por LAN con emparejamiento QR, tokens por dispositivo, `op_id` idempotente y descubrimiento mDNS.
+- Sección «Sincronización» en escritorio con QR, direcciones LAN y estado de los Android conectados.
 
 La frecuencia automática de gastos fijos y la vista financiera completa con filtros y reportes todavía no están implementadas.
 
@@ -79,7 +82,8 @@ Ado-Money/
 │       ├── period/                  # creación manual de quincenas
 │       ├── fixedexpense/            # gastos fijos y frecuencia
 │       ├── debt/                    # deudas para recordar
-│       └── persistence/             # configuración SQLite
+│       ├── sync/                    # emparejamiento, outbox entrante y delta sync
+│       └── persistence/             # metadatos comunes y configuración SQLite
 ├── frontend/                        # React + Vite + TypeScript
 │   └── src/
 │       ├── api.ts
@@ -88,8 +92,13 @@ Ado-Money/
 │       ├── periods/
 │       ├── fixedExpenses/
 │       ├── debts/
+│       ├── sync/                    # QR y estado de dispositivos Android
 │       ├── navigation/
 │       └── ui/                      # popups, menús, iconos y campos compartidos
+├── mobile/                          # Flutter Android local-first
+│   ├── lib/data/                    # SQLite local y outbox_queue
+│   ├── lib/services/                # HTTP LAN, mDNS y sincronización
+│   └── lib/ui/                      # plan, gastos y emparejamiento
 ├── dev.sh                           # arranca backend y frontend
 ├── backup.sh                        # respalda y restaura la base de datos SQLite
 ├── README.md
@@ -133,7 +142,9 @@ Period
   endDate             # 14 días
 ```
 
-`Movement`, `FixedExpense`, `Debt` y `Period` ya están implementados. `Movement` guarda `periodId` y su `date` es opcional. La precisión y el redondeo de `amountCop` ya están definidos: 2 decimales con `HALF_UP`. Al asignar un gasto fijo en moneda extranjera se pide la tasa del momento; la plantilla no almacena tasa. La frecuencia automática de gastos fijos sigue pendiente.
+`Movement`, `FixedExpense`, `Debt` y `Period` ya están implementados. Todos usan UUID como clave primaria y guardan `createdAt`, `updatedAt`, `version`, `deletedAt` y `lastOpId`; las referencias de `Movement` también usan UUID. `Movement` guarda `periodId` y su `date` es opcional. La precisión y el redondeo de `amountCop` están definidos: 2 decimales con `HALF_UP`. Al asignar un gasto fijo en moneda extranjera se pide la tasa del momento; la plantilla no almacena tasa. La frecuencia automática de gastos fijos sigue pendiente.
+
+El host registra cada mutación en `sync_change_log` con un `seq` monotónico. Los borrados son lógicos para propagar tombstones. `sync_operations` hace idempotente cada `opId` recibido y `sync_devices` conserva únicamente hashes de los tokens permanentes. Las bases antiguas con IDs numéricos se reconstruyen antes de Hibernate, conservan referencias e importes y generan un respaldo `.pre-sync-*.db` junto a la base original.
 
 ## API
 
@@ -143,7 +154,7 @@ Period
 - `POST /api/movements` — registra un gasto o ingreso en COP, USD o EUR, guarda su equivalente en COP con 2 decimales y lo asocia al `periodId` indicado; la fecha es opcional.
 - `GET /api/movements` → lista todos los movimientos registrados.
 - `PUT /api/movements/{id}` — edita un movimiento y recalcula su equivalente en COP.
-- `DELETE /api/movements/{id}` — elimina un movimiento; responde `204`.
+- `DELETE /api/movements/{id}` — marca un movimiento como eliminado y genera un tombstone; responde `204`.
 - `GET /api/periods` → lista quincenas creadas manualmente.
 - `GET /api/periods/initial` → quincena vigente o más cercana; `204` si no hay ninguna.
 - `POST /api/periods` — crea manualmente una quincena de 14 días desde una fecha de inicio.
@@ -151,12 +162,21 @@ Period
 - `GET /api/fixed-expenses` → lista los gastos fijos repetibles.
 - `POST /api/fixed-expenses` — crea un gasto fijo con descripción, importe y moneda.
 - `PUT /api/fixed-expenses/{id}` — edita un gasto fijo.
-- `DELETE /api/fixed-expenses/{id}` — elimina un gasto fijo; responde `204`.
+- `DELETE /api/fixed-expenses/{id}` — marca un gasto fijo como eliminado; responde `204`.
 - `POST /api/fixed-expenses/{id}/apply` — asigna el gasto fijo a una quincena y crea un movimiento de gasto; exige tasa si la moneda no es COP y responde `409` si ya está asignado a esa quincena.
 - `GET /api/debts` → lista las deudas registradas.
 - `POST /api/debts` — crea una deuda con descripción, importe y moneda; exige tasa COP si la moneda es USD o EUR.
 - `PUT /api/debts/{id}` — edita una deuda y recalcula su equivalente en COP.
-- `DELETE /api/debts/{id}` — elimina una deuda; responde `204`.
+- `DELETE /api/debts/{id}` — marca una deuda como eliminada; responde `204`.
+- `POST /api/sync/pairing-sessions` — genera un QR/token de emparejamiento de un solo uso; solo loopback.
+- `POST /api/sync/pair` — empareja un Android y entrega credenciales propias del dispositivo.
+- `POST /api/sync/push` — aplica operaciones del outbox con idempotencia por `opId` y LWW.
+- `GET /api/sync/changes?deviceId=...&since=...&limit=...` — descarga deltas paginados desde `change_seq`.
+- `POST /api/sync/heartbeat` — reporte de actividad, cursor y outbox del Android.
+- `GET /api/sync/status` — estado LAN y dispositivos para escritorio; solo loopback.
+- `DELETE /api/sync/devices/{deviceId}` — revoca un dispositivo; solo loopback.
+
+Los endpoints de Android exigen `Authorization: Bearer <deviceToken>` y validan que el dispositivo del cuerpo/query coincida con el token. Desde una IP remota no se exponen los CRUD financieros normales ni los endpoints de administración del emparejamiento.
 
 ### Prevista
 
@@ -182,7 +202,21 @@ Variables opcionales:
 
 - `ADO_MONEY_PORT`: puerto del backend.
 - `ADO_MONEY_DB`: ruta del archivo SQLite.
+- `ADO_MONEY_BIND`: dirección de escucha; por defecto `0.0.0.0` para permitir LAN. Usa `127.0.0.1` para desactivar el acceso remoto.
+- `ADO_MONEY_MDNS`: `true` por defecto; `false` desactiva el anuncio mDNS.
+- `ADO_MONEY_BACKEND_PORT`: usado por Vite para apuntar el proxy al backend; `dev.sh` lo configura automáticamente.
 - `JAVA_HOME`: ruta del JDK.
+
+## Sincronización Android por LAN
+
+1. Arranca `./dev.sh` en el equipo que conserva la base autoritativa y permite el puerto backend en el firewall local.
+2. Abre la sección **Sincronización** del frontend y pulsa **Emparejar Android**.
+3. Escanea el QR desde la app Flutter. El servicio se anuncia como `_ado-money._tcp.local.` si la red tiene ruta de multidifusión; cuando no la hay, el escritorio muestra mDNS como inactivo y conviene introducir manualmente una de las direcciones `IP:puerto` mostradas en escritorio.
+4. El teléfono guarda los datos primero en su SQLite y en `outbox_queue`. Al abrir la app o pulsar **Sincronizar ahora**, envía las operaciones pendientes y después descarga los deltas desde su último `change_seq`.
+
+«Conectado» significa que el Android envió un heartbeat o sincronizó durante los últimos 90 segundos; no implica un WebSocket permanente. Los tokens de emparejamiento caducan a los 5 minutos y son de un solo uso. La comunicación es HTTP LAN sin TLS, por lo que debe usarse solo en una Wi-Fi privada de confianza.
+
+La app Android permite revisar quincenas, gastos fijos y deudas, y registrar gastos offline en COP/USD/EUR. No crea quincenas automáticamente ni consulta tasas externas. Su configuración, pruebas y APK se documentan en [`mobile/README.md`](mobile/README.md).
 
 ## Respaldos y restauración
 
@@ -217,17 +251,23 @@ cd ../frontend
 npm install
 npm run build
 npm run lint
+
+cd ../mobile
+flutter analyze
+flutter test
+flutter build apk --release
 ```
 
-Resultado verificado el 2026-11-27:
+Resultado verificado el 2026-12-23:
 
-- 50 tests de backend en verde, incluidos conversión, validación, creación, edición, eliminación, periodos, planes, movimientos sin fecha y deudas.
-- Build del frontend correcto.
-- Lint correcto.
-- Arranque local con SQLite correcto.
-- `GET /api/health`, `/api/movements`, `/api/periods`, `/api/plan` y `/api/debts` responden correctamente.
+- 66 tests de backend en verde, incluidos migración UUID, conversión, validación, periodos, soft deletes, emparejamiento, push idempotente, deltas y seguridad LAN.
+- Build y lint del frontend correctos.
+- 22 pruebas unitarias/widget de Flutter en verde y análisis estático sin incidencias.
+- Integración real Dart ↔ Spring Boot en verde: emparejamiento, pull inicial, gasto offline, push/pull, conversión canónica y heartbeat.
+- APK Android release `0.1.0` con icono propio e instalable; la interfaz todavía debe probarse en un dispositivo físico o emulador.
+- Arranque real con SQLite y `ddl-auto=validate`, `GET /api/health` y flujo HTTP de sincronización verificados.
 
-Los tests usan SQLite en memoria y no deben tocar la base de datos real del usuario.
+Los tests usan SQLite en memoria o archivos temporales y no deben tocar la base de datos real del usuario.
 
 ## Hoja de ruta
 
@@ -237,6 +277,7 @@ Los tests usan SQLite en memoria y no deben tocar la base de datos real del usua
 4. **Frontend financiero — parcial:** menú horizontal de quincenas, vista quincenal en COP y popups para ingresos y gastos; faltan reportes y filtros adicionales.
 5. **Deudas — completado:** menú de secciones y pantalla de deudas persistidas en SQLite con equivalente en COP.
 6. **Robustecimiento:** precisión, redondeo, respaldos (disponibles en `backup.sh`), migraciones y criterios de finalización.
+7. **Local-first LAN — completado:** UUID, tombstones, changelog, emparejamiento QR, mDNS, sync idempotente, estado Android en escritorio y cliente Flutter offline con outbox.
 
 El detalle por hitos y criterios de aceptación está en [AI_HANDOFF.md](AI_HANDOFF.md).
 

@@ -23,11 +23,11 @@ import SummaryCards from "./SummaryCards";
 
 interface PlanViewProps {
   periods: PeriodResponse[];
-  selectedPeriodId: number | null;
+  selectedPeriodId: string | null;
   plan: PlanResponse | null;
   loading: boolean;
   error: string;
-  totals: Map<number, PeriodTotals> | null;
+  totals: Map<string, PeriodTotals> | null;
   fixedExpenses: Resource<FixedExpenseResponse[]>;
   onPlanChanged: () => Promise<void>;
   onRetry: () => void;
@@ -61,7 +61,7 @@ export default function PlanView({
   const [applyDialog, setApplyDialog] = useState<FixedExpenseResponse | null>(null);
   const [applyError, setApplyError] = useState("");
   const [applying, setApplying] = useState(false);
-  const [recentId, setRecentId] = useState<number | null>(null);
+  const [recentId, setRecentId] = useState<string | null>(null);
 
   // Al cambiar de quincena se conserva la anterior en pantalla, inactiva, hasta tener la nueva.
   const stale = plan !== null && plan.periodId !== selectedPeriodId;
@@ -69,7 +69,7 @@ export default function PlanView({
   const appliedIds = new Set(
     (plan && !stale ? plan.movements : [])
       .filter((movement) => movement.fixedExpenseId !== null)
-      .map((movement) => movement.fixedExpenseId as number),
+      .map((movement) => movement.fixedExpenseId as string),
   );
 
   async function confirmDelete(): Promise<void> {
@@ -153,7 +153,7 @@ export default function PlanView({
     event.preventDefault();
     setDragActive(false);
 
-    const id = Number(event.dataTransfer.getData("application/x-fixed-expense-id"));
+    const id = event.dataTransfer.getData("application/x-fixed-expense-id");
     const fixedExpense = fixedExpenses.data?.find((item) => item.id === id);
     if (fixedExpense) startApply(fixedExpense);
   }

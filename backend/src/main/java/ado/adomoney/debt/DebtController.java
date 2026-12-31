@@ -36,13 +36,13 @@ public class DebtController {
 
     @PutMapping("/{id}")
     public DebtResponse update(
-            @PathVariable Long id,
+            @PathVariable String id,
             @Valid @RequestBody CreateDebtRequest request) {
         return service.update(id, request);
     }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> delete(@PathVariable Long id) {
+    public ResponseEntity<Void> delete(@PathVariable String id) {
         service.delete(id);
         return ResponseEntity.noContent().build();
     }

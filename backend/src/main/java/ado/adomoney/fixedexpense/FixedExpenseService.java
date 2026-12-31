@@ -7,7 +7,9 @@ import ado.adomoney.movement.MovementResponse;
 import ado.adomoney.movement.MovementType;
 import ado.adomoney.period.PeriodRepository;
 import ado.adomoney.plan.PeriodNotFoundException;
-import org.springframework.data.domain.Sort;
+import ado.adomoney.sync.ChangeLogService;
+import ado.adomoney.sync.ChangeOperation;
+import ado.adomoney.sync.SyncEntityTypes;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -21,21 +23,24 @@ public class FixedExpenseService {
     private final MovementRepository movementRepository;
     private final PeriodRepository periodRepository;
     private final MovementConversionService conversionService;
+    private final ChangeLogService changeLogService;
 
     public FixedExpenseService(
             FixedExpenseRepository repository,
             MovementRepository movementRepository,
             PeriodRepository periodRepository,
-            MovementConversionService conversionService) {
+            MovementConversionService conversionService,
+            ChangeLogService changeLogService) {
         this.repository = repository;
         this.movementRepository = movementRepository;
         this.periodRepository = periodRepository;
         this.conversionService = conversionService;
+        this.changeLogService = changeLogService;
     }
 
     @Transactional(readOnly = true)
     public List<FixedExpenseResponse> list() {
-        return repository.findAll(Sort.by(Sort.Direction.ASC, "id")).stream()
+        return repository.findByDeletedAtIsNullOrderByCreatedAtAsc().stream()
                 .map(this::toResponse)
                 .toList();
     }
@@ -47,40 +52,46 @@ public class FixedExpenseService {
                 request.originalAmount(),
                 request.currency());
 
-        return toResponse(repository.saveAndFlush(fixedExpense));
+        FixedExpense saved = repository.saveAndFlush(fixedExpense);
+        changeLogService.recordLocal(SyncEntityTypes.FIXED_EXPENSE, saved, ChangeOperation.UPSERT);
+        return toResponse(saved);
     }
 
     @Transactional
-    public FixedExpenseResponse update(Long id, CreateFixedExpenseRequest request) {
-        FixedExpense fixedExpense = repository.findById(id)
+    public FixedExpenseResponse update(String id, CreateFixedExpenseRequest request) {
+        FixedExpense fixedExpense = repository.findByIdAndDeletedAtIsNull(id)
                 .orElseThrow(() -> new FixedExpenseNotFoundException(id));
 
         fixedExpense.update(
                 request.description().trim(),
                 request.originalAmount(),
                 request.currency());
+        fixedExpense.markUpdated();
 
-        return toResponse(repository.saveAndFlush(fixedExpense));
+        FixedExpense saved = repository.saveAndFlush(fixedExpense);
+        changeLogService.recordLocal(SyncEntityTypes.FIXED_EXPENSE, saved, ChangeOperation.UPSERT);
+        return toResponse(saved);
     }
 
     @Transactional
-    public void delete(Long id) {
-        if (!repository.existsById(id)) {
-            throw new FixedExpenseNotFoundException(id);
-        }
-        repository.deleteById(id);
+    public void delete(String id) {
+        FixedExpense fixedExpense = repository.findByIdAndDeletedAtIsNull(id)
+                .orElseThrow(() -> new FixedExpenseNotFoundException(id));
+        fixedExpense.markDeleted();
+        FixedExpense saved = repository.saveAndFlush(fixedExpense);
+        changeLogService.recordLocal(SyncEntityTypes.FIXED_EXPENSE, saved, ChangeOperation.DELETE);
     }
 
     @Transactional
-    public MovementResponse apply(Long id, ApplyFixedExpenseRequest request) {
-        FixedExpense fixedExpense = repository.findById(id)
+    public MovementResponse apply(String id, ApplyFixedExpenseRequest request) {
+        FixedExpense fixedExpense = repository.findByIdAndDeletedAtIsNull(id)
                 .orElseThrow(() -> new FixedExpenseNotFoundException(id));
 
-        if (!periodRepository.existsById(request.periodId())) {
+        if (!periodRepository.existsByIdAndDeletedAtIsNull(request.periodId())) {
             throw new PeriodNotFoundException(request.periodId());
         }
 
-        if (movementRepository.existsByFixedExpenseIdAndPeriodId(id, request.periodId())) {
+        if (movementRepository.existsByFixedExpenseIdAndPeriodIdAndDeletedAtIsNull(id, request.periodId())) {
             throw new FixedExpenseAlreadyAppliedException(fixedExpense.getDescription());
         }
 
@@ -101,7 +112,9 @@ public class FixedExpenseService {
                 request.periodId());
         movement.linkFixedExpense(id);
 
-        return toMovementResponse(movementRepository.saveAndFlush(movement));
+        Movement saved = movementRepository.saveAndFlush(movement);
+        changeLogService.recordLocal(SyncEntityTypes.MOVEMENT, saved, ChangeOperation.UPSERT);
+        return toMovementResponse(saved);
     }
 
     private BigDecimal storedRate(FixedExpense fixedExpense, ApplyFixedExpenseRequest request) {

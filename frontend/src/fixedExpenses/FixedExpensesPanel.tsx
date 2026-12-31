@@ -10,13 +10,19 @@ import FixedExpenseDialog from "./FixedExpenseDialog";
 
 interface FixedExpensesPanelProps {
   fixedExpenses: Resource<FixedExpenseResponse[]>;
-  appliedIds: Set<number>;
+  appliedIds: Set<string>;
   canApply: boolean;
   onApply: (fixedExpense: FixedExpenseResponse) => void;
   onNotify: (message: string) => void;
 }
 
 const AVATAR_TONES = 5;
+
+function avatarTone(id: string): number {
+  let sum = 0;
+  for (const character of id) sum += character.charCodeAt(0);
+  return sum % AVATAR_TONES;
+}
 
 export default function FixedExpensesPanel({
   fixedExpenses,
@@ -83,10 +89,7 @@ export default function FixedExpensesPanel({
                 className={`fixed-expense-card${applied ? " applied" : ""}`}
                 draggable={canApply && !applied}
                 onDragStart={(event) => {
-                  event.dataTransfer.setData(
-                    "application/x-fixed-expense-id",
-                    String(fixedExpense.id),
-                  );
+                  event.dataTransfer.setData("application/x-fixed-expense-id", fixedExpense.id);
                   event.dataTransfer.effectAllowed = "copy";
                 }}
               >
@@ -94,7 +97,7 @@ export default function FixedExpensesPanel({
                   <GripIcon />
                 </span>
                 <span
-                  className={`avatar avatar-${fixedExpense.id % AVATAR_TONES}`}
+                  className={`avatar avatar-${avatarTone(fixedExpense.id)}`}
                   aria-hidden="true"
                 >
                   {fixedExpense.description.trim().charAt(0).toUpperCase()}

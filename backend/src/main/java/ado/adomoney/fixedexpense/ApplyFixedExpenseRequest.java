@@ -7,7 +7,7 @@ import java.math.BigDecimal;
 
 public record ApplyFixedExpenseRequest(
         @NotNull(message = "La quincena es obligatoria")
-        Long periodId,
+        String periodId,
 
         @DecimalMin(value = "0.0", inclusive = false, message = "La tasa debe ser mayor que cero")
         BigDecimal exchangeRateCop) {

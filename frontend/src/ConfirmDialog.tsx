@@ -1,9 +1,13 @@
+import type { ReactNode } from "react";
 import { TrashIcon } from "./ui/icons";
 import Modal, { ModalActions } from "./ui/Modal";
 
 interface ConfirmDialogProps {
   title: string;
   message: string;
+  confirmLabel?: string;
+  busyLabel?: string;
+  icon?: ReactNode;
   busy?: boolean;
   error?: string;
   onCancel: () => void;
@@ -13,6 +17,9 @@ interface ConfirmDialogProps {
 export default function ConfirmDialog({
   title,
   message,
+  confirmLabel = "Eliminar",
+  busyLabel = "Eliminando…",
+  icon = <TrashIcon />,
   busy = false,
   error = "",
   onCancel,
@@ -22,7 +29,7 @@ export default function ConfirmDialog({
     <Modal
       title={title}
       description={message}
-      icon={<TrashIcon />}
+      icon={icon}
       tone="danger"
       size="small"
       busy={busy}
@@ -36,8 +43,8 @@ export default function ConfirmDialog({
       >
         {error && <p className="form-error" role="alert">{error}</p>}
         <ModalActions
-          submitLabel="Eliminar"
-          busyLabel="Eliminando…"
+          submitLabel={confirmLabel}
+          busyLabel={busyLabel}
           busy={busy}
           tone="danger"
           onCancel={onCancel}

@@ -14,13 +14,15 @@ import AppHeader, { type Screen } from "./navigation/AppHeader";
 import { totalsByPeriod } from "./periods/history";
 import PeriodStrip from "./periods/PeriodStrip";
 import PlanView from "./periods/PlanView";
+import SyncView from "./sync/SyncView";
+import useSyncStatus from "./sync/useSyncStatus";
 import Toast from "./Toast";
 import { useResource } from "./useResource";
 
 const NO_PERIODS: PeriodResponse[] = [];
 
 export default function App() {
-  const [selectedPeriodId, setSelectedPeriodId] = useState<number | null>(null);
+  const [selectedPeriodId, setSelectedPeriodId] = useState<string | null>(null);
   const [screen, setScreen] = useState<Screen>("planificacion");
   const [toast, setToast] = useState("");
 
@@ -47,6 +49,8 @@ export default function App() {
   const movements = useResource(fetchMovements, "No se pudo cargar el historial");
   const fixedExpenses = useResource(fetchFixedExpenses, "No se pudieron cargar los gastos fijos");
   const debts = useResource(fetchDebts, "No se pudieron cargar las deudas");
+
+  const sync = useSyncStatus();
 
   useEffect(() => {
     if (!toast) return;
@@ -84,7 +88,7 @@ export default function App() {
 
   return (
     <div className="shell">
-      <AppHeader active={screen} status={backendStatus} onSelect={setScreen} />
+      <AppHeader active={screen} status={backendStatus} sync={sync} onSelect={setScreen} />
 
       <main id="contenido" tabIndex={-1}>
         {screen === "planificacion" ? (
@@ -113,8 +117,10 @@ export default function App() {
               onNotify={setToast}
             />
           </>
-        ) : (
+        ) : screen === "deudas" ? (
           <DebtsView debts={debts} onRetry={retryAll} onNotify={setToast} />
+        ) : (
+          <SyncView sync={sync} onNotify={setToast} />
         )}
       </main>
 

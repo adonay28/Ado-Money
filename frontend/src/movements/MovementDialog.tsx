@@ -18,7 +18,7 @@ interface MovementDialogProps {
   type: MovementType;
   movement?: MovementResponse;
   periods: PeriodResponse[];
-  periodId?: number;
+  periodId?: string;
   /** Abre el popup con el foco en la quincena, para trasladar el movimiento. */
   focusPeriod?: boolean;
   onClose: () => void;
@@ -42,7 +42,7 @@ export default function MovementDialog({
   const [type, setType] = useState(initialType);
   const [date, setDate] = useState(movement?.date ?? "");
   const [description, setDescription] = useState(movement?.description ?? "");
-  const [periodId, setPeriodId] = useState(String(movement?.periodId ?? visiblePeriodId ?? ""));
+  const [periodId, setPeriodId] = useState(movement?.periodId ?? visiblePeriodId ?? "");
   const [money, setMoney] = useState<MoneyValue>({
     amount: toAmountInput(movement?.originalAmount),
     currency: movement?.currency ?? "COP",
@@ -66,7 +66,7 @@ export default function MovementDialog({
       originalAmount: parseAmountInput(money.amount),
       currency: money.currency,
       ...(money.currency !== "COP" ? { exchangeRateCop: parseAmountInput(money.rate) } : {}),
-      periodId: periodId ? Number(periodId) : undefined,
+      periodId: periodId || undefined,
     };
 
     const save = movement ? updateMovement(movement.id, payload) : createMovement(payload);
