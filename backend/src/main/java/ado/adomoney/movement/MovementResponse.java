@@ -13,5 +13,21 @@ public record MovementResponse(
         BigDecimal exchangeRateCop,
         BigDecimal amountCop,
         String periodId,
-        String fixedExpenseId) {
+        String fixedExpenseId,
+        String categoryId) {
+
+    public static MovementResponse from(Movement movement) {
+        return new MovementResponse(
+                movement.getId(),
+                movement.getType(),
+                movement.getDate(),
+                movement.getDescription(),
+                movement.getOriginalAmount(),
+                movement.getCurrency(),
+                movement.getExchangeRateCop(),
+                movement.getAmountCop(),
+                movement.getPeriodId(),
+                movement.getFixedExpenseId(),
+                movement.getCategoryId());
+    }
 }

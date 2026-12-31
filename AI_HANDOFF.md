@@ -79,6 +79,9 @@ Valores temporales del scaffold que no son decisiones de negocio:
 - `POST /api/sync/pairing-sessions`, `POST /api/sync/pair`, `POST /api/sync/push`, `GET /api/sync/changes`, `POST /api/sync/heartbeat`, `GET /api/sync/status` y `DELETE /api/sync/devices/{id}`.
 - Idempotencia persistente por `opId`, LWW, hashes SHA-256 de tokens por dispositivo y filtros que impiden acceso remoto a CRUD/administración fuera de `/api/sync`.
 - Anuncio `_ado-money._tcp.local.` mediante JmDNS, con fallback manual IP:puerto. Antes de iniciar JmDNS se comprueba la ruta de multidifusión por cada IPv4 LAN; si ninguna es alcanzable, el estado mDNS queda inactivo en lugar de anunciar un servicio inalcanzable.
+- Entidad `Category` sincronizada como `category`, con UUID, borrado lógico y changelog. `DefaultCategories` crea la lista inicial una sola vez y lo marca en `sync_settings` (`categories.seeded`). Los IDs de la lista inicial son deterministas.
+- `Movement.categoryId` y `FixedExpense.categoryId` son opcionales. `CategoryService.delete` los limpia y anota cada registro vivo en el changelog dentro de la misma transacción.
+- `Category.icon` se guarda como texto validado con `CategoryIcon`, sin `@Enumerated`.
 
 ### Frontend
 
@@ -104,7 +107,9 @@ Valores temporales del scaffold que no son decisiones de negocio:
 - Diálogo de tasa COP al asignar un gasto fijo en USD o EUR.
 - La pantalla initial se centra en la planificación; se retiraron las tarjetas informativas del pie.
 - Notificación breve de éxito al crear o editar movimientos, eliminar movimientos, crear quincenas y asignar gastos fijos.
-- Menú de secciones para alternar entre planificación, deudas y sincronización.
+- Menú de secciones para alternar entre planificación, deudas, categorías y sincronización.
+- Pantalla de categorías con alta, edición, eliminación y selector de icono. Antes de eliminar muestra cuántos registros quedarán «Sin categoría».
+- Selector de categoría en los popups de movimiento y gasto fijo, columna Categoría con icono en la tabla y categoría en las tarjetas de gastos fijos.
 - Pantalla de deudas con alta, edición, eliminación, tasa condicional para moneda extranjera y total en COP.
 - IDs UUID como strings en TypeScript, incluidos drag-and-drop y referencias de gastos fijos.
 - Sección «Sincronización» con QR, direcciones LAN, mDNS, dispositivos, última actividad/sincronización, outbox, cursor y revocación.
@@ -112,7 +117,7 @@ Valores temporales del scaffold que no son decisiones de negocio:
 
 ### Android Flutter
 
-- Proyecto `mobile/` con réplicas SQLite de periodos, movimientos, gastos fijos y deudas.
+- Proyecto `mobile/` con réplicas SQLite de periodos, movimientos, gastos fijos, deudas y categorías. La base local sube a la versión 2 para añadir `category_id` y la tabla `categories`.
 - `outbox_queue(op_id, entity, op_type, payload, client_ts, status, last_error)` y `sync_state`.
 - Alta de gasto y outbox en una sola transacción; UUID/opId estables, importes decimales como strings y cálculo offline con `Decimal`.
 - Sync al abrir y manual: push primero, ACK/retry idempotente, pull paginado y cursor transaccional, heartbeat cada 30 segundos en foreground.
@@ -131,6 +136,7 @@ backend/src/main/java/ado/adomoney/
 ├── period/         # creación manual de quincenas
 ├── fixedexpense/   # gastos fijos repetibles
 ├── debt/           # deudas para recordar
+├── category/       # categorías y lista inicial
 ├── sync/           # pairing, changelog, push/pull, heartbeat y mDNS
 └── persistence/    # metadatos comunes y configuración SQLite
 
@@ -141,6 +147,7 @@ frontend/src/
 ├── periods/
 ├── fixedExpenses/
 ├── debts/
+├── categories/
 ├── sync/
 └── navigation/
 
@@ -323,6 +330,18 @@ Criterio de aceptación: el usuario cambia a la sección «Deudas», registra de
 
 Criterio de aceptación: un Android emparejado puede revisar su réplica y registrar un gasto sin conexión; al recuperar LAN, la misma operación se confirma una sola vez, el teléfono recibe el estado canónico y el escritorio muestra su actividad. La interfaz Android todavía requiere validación manual en dispositivo/emulador.
 
+### Hito 8 — Categorías — completado el 2026-12-31
+
+- [x] Lista inicial con icono: Trabajo, Vivienda, Alimentación, Transporte, Entretenimiento y Otros. Las que se eliminan no reaparecen al reiniciar.
+- [x] Pantalla para agregar, editar y eliminar categorías.
+- [x] Categoría opcional en movimientos y gastos fijos; el movimiento creado desde un gasto fijo hereda la suya.
+- [x] Columna Categoría con icono en la tabla, también en móvil.
+- [x] Eliminar una categoría en uso deja sus registros «Sin categoría», con aviso previo de cuántos son.
+- [x] La categoría es una entidad sincronizada: UUID, metadatos, borrado lógico y changelog en la misma transacción.
+- [x] Migración explícita sobre una base anterior a la sincronización y sobre otra ya migrada, sin perder registros ni cambiar importes, monedas o tasas.
+
+Criterio de aceptación: el usuario clasifica sus movimientos y gastos fijos con categorías que puede cambiar, sus datos anteriores se conservan y un Android emparejado recibe las categorías sin duplicar la lista inicial.
+
 ## 10. Estrategia de pruebas
 
 Backend:
@@ -381,5 +400,7 @@ flutter build apk --release
 ## 12. Próxima acción recomendada
 
 El 2026-12-23 quedó implementada la arquitectura local-first LAN completa: 66 pruebas de backend, build/lint de frontend, 22 pruebas Flutter, integración real Dart ↔ Spring Boot y APK release `0.1.0` con icono propio en verde. Se verificó el arranque con SQLite real y `ddl-auto=validate`, el flujo HTTP idempotente y el estado conectado en escritorio. Las bases temporales de integración no contienen datos personales.
+
+El 2026-12-31 se añadieron las categorías sobre esa base: 79 pruebas de backend en verde, `npm run build` y `npm run lint` correctos, `flutter analyze` sin avisos, 23 pruebas Flutter en verde y la integración Dart ↔ Spring Boot contra un host temporal.
 
 Siguiente acción recomendada: probar la APK y el QR en un Android real con el host de desarrollo, incluyendo alta offline, recuperación de LAN, pérdida de ACK y cambio de IP/mDNS. Después se puede retomar la decisión pendiente sobre frecuencia automática de gastos fijos. No actualizar Graphify salvo petición explícita del usuario.

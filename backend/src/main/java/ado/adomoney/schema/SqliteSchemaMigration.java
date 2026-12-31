@@ -60,7 +60,8 @@ public class SqliteSchemaMigration implements InitializingBean {
                 last_op_id TEXT not null,
                 description varchar(255) not null,
                 original_amount numeric(38,18) not null,
-                currency varchar(10) not null check (currency in ('COP','USD','EUR'))
+                currency varchar(10) not null check (currency in ('COP','USD','EUR')),
+                category_id TEXT
             )
             """;
 
@@ -96,7 +97,21 @@ public class SqliteSchemaMigration implements InitializingBean {
                 exchange_rate_cop_per_usd numeric(38,18),
                 amount_cop numeric(38,2) not null,
                 period_id TEXT,
-                fixed_expense_id TEXT
+                fixed_expense_id TEXT,
+                category_id TEXT
+            )
+            """;
+
+    private static final String CREATE_CATEGORIES = """
+            CREATE TABLE IF NOT EXISTS categories (
+                id TEXT primary key,
+                created_at TEXT not null,
+                updated_at TEXT not null,
+                version bigint not null,
+                deleted_at TEXT,
+                last_op_id TEXT not null,
+                name varchar(40) not null,
+                icon varchar(20) not null
             )
             """;
 
@@ -161,8 +176,11 @@ public class SqliteSchemaMigration implements InitializingBean {
 
     private void migrate(Connection connection) throws SQLException {
         boolean backupRequired = DOMAIN_TABLES.stream().anyMatch(table -> needsMigration(connection, table));
+        boolean categoryBackupRequired = !backupRequired && needsCategorySchema(connection);
         if (backupRequired) {
-            backupDatabase(connection);
+            backupDatabase(connection, "pre-sync");
+        } else if (categoryBackupRequired) {
+            backupDatabase(connection, "pre-categories");
         }
 
         boolean autoCommit = connection.getAutoCommit();
@@ -190,7 +208,10 @@ public class SqliteSchemaMigration implements InitializingBean {
                 for (String sql : SYNC_SCHEMA_STATEMENTS) {
                     statement.execute(sql);
                 }
+                statement.execute(CREATE_CATEGORIES);
             }
+            addColumnIfMissing(connection, "movements", "category_id", "TEXT");
+            addColumnIfMissing(connection, "fixed_expenses", "category_id", "TEXT");
             connection.commit();
         } catch (SQLException exception) {
             connection.rollback();
@@ -248,7 +269,8 @@ public class SqliteSchemaMigration implements InitializingBean {
                                 oldColumns.contains(column) ? rows.getString(column) : null);
                         case "last_op_id" -> insert.setString(parameter++,
                                 oldColumns.contains(column) ? rows.getString(column) : migrationOperation(table, oldId));
-                        default -> insert.setString(parameter++, rows.getString(column));
+                        default -> insert.setString(parameter++,
+                                oldColumns.contains(column) ? rows.getString(column) : null);
                     }
                 }
                 insert.executeUpdate();
@@ -338,7 +360,32 @@ public class SqliteSchemaMigration implements InitializingBean {
         }
     }
 
-    private void backupDatabase(Connection connection) throws SQLException {
+    private boolean needsCategorySchema(Connection connection) {
+        try {
+            if (tableSql(connection, "categories") == null) {
+                return true;
+            }
+            return tableSql(connection, "movements") != null
+                    && !columns(connection, "movements").contains("category_id")
+                    || tableSql(connection, "fixed_expenses") != null
+                    && !columns(connection, "fixed_expenses").contains("category_id");
+        } catch (SQLException exception) {
+            throw new IllegalStateException("No se pudo inspeccionar el esquema de categorías", exception);
+        }
+    }
+
+    private void addColumnIfMissing(Connection connection, String table, String column, String type)
+            throws SQLException {
+        if (tableSql(connection, table) == null || columns(connection, table).contains(column)) {
+            return;
+        }
+        try (Statement statement = connection.createStatement()) {
+            statement.execute("ALTER TABLE " + quote(table) + " ADD COLUMN " + quote(column) + " " + type);
+        }
+        log.info("Columna '{}.{}' añadida", table, column);
+    }
+
+    private void backupDatabase(Connection connection, String label) throws SQLException {
         if (!connection.getAutoCommit()) {
             log.warn("No se creó respaldo previo porque la conexión ya tiene una transacción activa");
             return;
@@ -354,11 +401,11 @@ public class SqliteSchemaMigration implements InitializingBean {
         String timestamp = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss")
                 .withZone(ZoneOffset.UTC)
                 .format(Instant.now());
-        Path backup = source.resolveSibling(source.getFileName() + ".pre-sync-" + timestamp + ".db");
+        Path backup = source.resolveSibling(source.getFileName() + "." + label + "-" + timestamp + ".db");
         try (Statement statement = connection.createStatement()) {
             statement.execute("VACUUM INTO " + sqlString(backup.toString()));
         }
-        log.info("Respaldo previo a la migración creado en {}", backup);
+        log.info("Respaldo previo a la migración ({}) creado en {}", label, backup);
     }
 
     private String databaseFile(Connection connection) throws SQLException {

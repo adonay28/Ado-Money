@@ -8,7 +8,7 @@ Cliente Flutter **local-first** para revisar la planificación de Ado-Money y re
 - Muestra ingresos, gastos y saldo de la quincena seleccionada.
 - Agrega gastos sin conexión en **COP, USD o EUR**.
 - Solicita manualmente la tasa **COP por USD** o **COP por EUR** cuando corresponde.
-- Replica y muestra gastos fijos y deudas, incluido el total de deudas en COP.
+- Replica y muestra gastos fijos, deudas y categorías, incluido el total de deudas en COP. La base local es la versión 2: añade `category_id` y la tabla `categories`.
 - Señala cada movimiento como **Pendiente**, **Sincronizado** o **Error**.
 - Sincroniza al abrir la app, con el botón **Sincronizar ahora** o al deslizar para actualizar.
 - Envía un heartbeat después de sincronizar y cada 30 segundos mientras la app está activa.

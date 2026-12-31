@@ -21,7 +21,7 @@ final class AppDatabase {
     _database = await (factory ?? databaseFactory).openDatabase(
       path,
       options: OpenDatabaseOptions(
-        version: 1,
+        version: 2,
         onCreate: (db, version) async {
           await db.execute('''
             CREATE TABLE periods (
@@ -47,6 +47,7 @@ final class AppDatabase {
               amount_cop TEXT NOT NULL,
               period_id TEXT,
               fixed_expense_id TEXT,
+              category_id TEXT,
               created_at TEXT,
               updated_at TEXT,
               version INTEGER NOT NULL DEFAULT 0,
@@ -63,6 +64,19 @@ final class AppDatabase {
               description TEXT NOT NULL,
               original_amount TEXT NOT NULL,
               currency TEXT NOT NULL,
+              category_id TEXT,
+              created_at TEXT,
+              updated_at TEXT,
+              version INTEGER NOT NULL DEFAULT 0,
+              deleted_at TEXT,
+              last_op_id TEXT
+            )
+          ''');
+          await db.execute('''
+            CREATE TABLE categories (
+              id TEXT PRIMARY KEY,
+              name TEXT NOT NULL,
+              icon TEXT NOT NULL,
               created_at TEXT,
               updated_at TEXT,
               version INTEGER NOT NULL DEFAULT 0,
@@ -108,6 +122,26 @@ final class AppDatabase {
           await db.execute(
             'CREATE INDEX outbox_status_idx ON outbox_queue(status, client_ts)',
           );
+        },
+        onUpgrade: (db, oldVersion, newVersion) async {
+          if (oldVersion < 2) {
+            await db.execute('ALTER TABLE movements ADD COLUMN category_id TEXT');
+            await db.execute(
+              'ALTER TABLE fixed_expenses ADD COLUMN category_id TEXT',
+            );
+            await db.execute('''
+              CREATE TABLE categories (
+                id TEXT PRIMARY KEY,
+                name TEXT NOT NULL,
+                icon TEXT NOT NULL,
+                created_at TEXT,
+                updated_at TEXT,
+                version INTEGER NOT NULL DEFAULT 0,
+                deleted_at TEXT,
+                last_op_id TEXT
+              )
+            ''');
+          }
         },
       ),
     );
@@ -156,8 +190,9 @@ final class AppDatabase {
         'currency': expense.currency,
         'exchange_rate_cop': expense.exchangeRateCop,
         'amount_cop': expense.amountCop,
-        'period_id': expense.periodId,
-        'fixed_expense_id': null,
+          'period_id': expense.periodId,
+          'fixed_expense_id': null,
+          'category_id': null,
         'created_at': expense.clientTs,
         'updated_at': expense.clientTs,
         'version': 0,
@@ -407,6 +442,7 @@ final class AppDatabase {
           'amount_cop': _requiredText(payload, 'amountCop'),
           'period_id': nullableText(payload['periodId']),
           'fixed_expense_id': nullableText(payload['fixedExpenseId']),
+          'category_id': nullableText(payload['categoryId']),
           'local_sync_status': localStatus,
           'local_sync_error': localError,
           'outbox_op_id': oldOpId,
@@ -418,6 +454,14 @@ final class AppDatabase {
           'description': _requiredText(payload, 'description'),
           'original_amount': _requiredText(payload, 'originalAmount'),
           'currency': _requiredText(payload, 'currency'),
+          'category_id': nullableText(payload['categoryId']),
+        }, conflictAlgorithm: ConflictAlgorithm.replace);
+        break;
+      case 'category':
+        await txn.insert('categories', {
+          ...metadata,
+          'name': _requiredText(payload, 'name'),
+          'icon': _requiredText(payload, 'icon'),
         }, conflictAlgorithm: ConflictAlgorithm.replace);
         break;
       case 'debt':

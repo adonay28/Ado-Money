@@ -44,6 +44,9 @@ public class Movement extends SyncEntity {
     @Column(name = "fixed_expense_id", length = 36, columnDefinition = "TEXT")
     private String fixedExpenseId;
 
+    @Column(name = "category_id", length = 36, columnDefinition = "TEXT")
+    private String categoryId;
+
     protected Movement() {
     }
 
@@ -114,6 +117,15 @@ public class Movement extends SyncEntity {
 
     public String getFixedExpenseId() {
         return fixedExpenseId;
+    }
+
+    public String getCategoryId() {
+        return categoryId;
+    }
+
+    /** Un valor nulo deja el registro sin categoría. */
+    public void assignCategory(String categoryId) {
+        this.categoryId = categoryId;
     }
 
     public void linkFixedExpense(String fixedExpenseId) {

@@ -719,6 +719,32 @@ main:focus {
   color: var(--violet);
 }
 
+.category {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.category .icon {
+  width: 1.05rem;
+  height: 1.05rem;
+}
+
+.category-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.category.none {
+  color: var(--text-muted);
+}
+
+.cell-category .category {
+  max-width: 11rem;
+}
+
 .cell-date,
 .cell-rate {
   color: var(--text-muted);
@@ -740,6 +766,10 @@ main:focus {
   display: block;
   color: var(--text-muted);
   font-size: 0.8rem;
+}
+
+.cell-amount small span:not(.separator) {
+  white-space: nowrap;
 }
 
 .row-actions {
@@ -911,6 +941,25 @@ main:focus {
   font-weight: 650;
   font-variant-numeric: tabular-nums;
 }
+
+.fixed-expense-amount {
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.fixed-expense-info .category {
+  gap: 0.35rem;
+  /* Aprovecha el aire del botón «⋮» para que quepan nombres largos. */
+  margin-right: -0.75rem;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
+.fixed-expense-info .category .icon {
+  width: 0.95rem;
+  height: 0.95rem;
+}
+
 
 .assign-button {
   display: inline-flex;
@@ -1515,6 +1564,100 @@ body:has(.modal[open]) {
   font-size: 1.05rem;
 }
 
+/* Categorías */
+
+.category-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.category-list li {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  padding: 0.65rem 1rem 0.65rem 1.25rem;
+  border-top: 1px solid var(--border);
+}
+
+.category-list li:hover {
+  background: var(--surface-raised);
+}
+
+.category-avatar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 50%;
+  background: var(--green-soft);
+  color: var(--green);
+}
+
+.category-info {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+
+.category-info strong {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.category-info span {
+  color: var(--text-muted);
+  font-size: 0.875rem;
+}
+
+.icon-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(2.75rem, 1fr));
+  gap: 0.4rem;
+}
+
+.icon-options label {
+  position: relative;
+  display: grid;
+}
+
+.icon-options input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.icon-options span {
+  display: grid;
+  place-items: center;
+  height: 2.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-small);
+  background: #050b10;
+  color: var(--text-muted);
+}
+
+.icon-options label:hover span {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+.icon-options input:checked + span {
+  border-color: var(--green);
+  background: var(--green-soft);
+  color: var(--green);
+}
+
+.icon-options input:focus-visible + span {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+}
+
 /* Adaptación a pantallas */
 
 @media (hover: none) and (pointer: coarse) {
@@ -1571,6 +1714,10 @@ body:has(.modal[open]) {
     gap: 0.6rem;
   }
 
+  .cell-category .category {
+    max-width: 8.75rem;
+  }
+
   .fixed-expense-card {
     column-gap: 0.45rem;
     padding-inline: 0.4rem 0.2rem;
@@ -1581,7 +1728,7 @@ body:has(.modal[open]) {
     height: 2.1rem;
   }
 
-  .fixed-expense-info span {
+  .fixed-expense-amount {
     font-size: 0.925rem;
   }
 }
@@ -1596,15 +1743,18 @@ body:has(.modal[open]) {
   }
 }
 
-@media (max-width: 1000px) {
-  .brand p {
+/* Tabla con poco ancho: importe original y tasa van en líneas separadas. */
+@media (min-width: 861px) and (max-width: 1200px) {
+  .cell-amount small span {
+    display: block;
+  }
+
+  .cell-amount small .separator {
     display: none;
   }
+}
 
-  .sync-overview {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
+@media (max-width: 1100px) {
   .workspace {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -1618,7 +1768,25 @@ body:has(.modal[open]) {
   }
 }
 
-@media (max-width: 760px) {
+@media (max-width: 1000px) {
+  .brand p {
+    display: none;
+  }
+
+  .sync-overview {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .fixed-expenses {
+    position: static;
+  }
+
+  .fixed-expenses-list {
+    grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+  }
+}
+
+@media (max-width: 860px) {
   .shell {
     width: calc(100% - 1.75rem);
     padding-top: 0.75rem;
@@ -1755,6 +1923,11 @@ body:has(.modal[open]) {
     padding: 0.9rem 1rem;
   }
 
+  .category-list li {
+    gap: 0.75rem;
+    padding-inline: 1rem 0.35rem;
+  }
+
   .movements .panel-header {
     align-items: flex-start;
     flex-direction: column;
@@ -1818,8 +1991,32 @@ body:has(.modal[open]) {
   }
 
   .cell-type,
-  .cell-date {
+  .cell-category {
     grid-row: 2;
+  }
+
+  .cell-category {
+    grid-column: 2 / -1;
+    min-width: 0;
+    font-size: 0.875rem;
+  }
+
+  .cell-category .category {
+    max-width: none;
+  }
+
+  /* Libera la segunda fila para que el nombre de la categoría se lea completo. */
+  .movements-table .cell-actions {
+    grid-row: 1;
+  }
+
+  /* Comparte fila con el monto: uno a cada lado. */
+  .data-table .cell-date {
+    grid-row: 3;
+    grid-column: 1 / -1;
+    align-self: start;
+    justify-self: end;
+    padding: 0.15rem 0.65rem 0 0;
   }
 
   .cell-type,

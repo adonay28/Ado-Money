@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
+  fetchCategories,
   fetchDebts,
   fetchFixedExpenses,
   fetchHealth,
@@ -9,6 +10,7 @@ import {
   fetchPlan,
   type PeriodResponse,
 } from "./api";
+import CategoriesView from "./categories/CategoriesView";
 import DebtsView from "./debts/DebtsView";
 import AppHeader, { type Screen } from "./navigation/AppHeader";
 import { totalsByPeriod } from "./periods/history";
@@ -48,6 +50,7 @@ export default function App() {
   const plan = useResource(loadPlan, "No se pudo cargar la planificación");
   const movements = useResource(fetchMovements, "No se pudo cargar el historial");
   const fixedExpenses = useResource(fetchFixedExpenses, "No se pudieron cargar los gastos fijos");
+  const categories = useResource(fetchCategories, "No se pudieron cargar las categorías");
   const debts = useResource(fetchDebts, "No se pudieron cargar las deudas");
 
   const sync = useSyncStatus();
@@ -69,8 +72,12 @@ export default function App() {
     await Promise.all([plan.reload(), movements.reload()]);
   }
 
+  async function reloadCategorized(): Promise<void> {
+    await Promise.all([categories.reload(), fixedExpenses.reload(), reloadPlan()]);
+  }
+
   function retryAll(): void {
-    for (const resource of [health, periods, plan, movements, fixedExpenses, debts]) {
+    for (const resource of [health, periods, plan, movements, fixedExpenses, categories, debts]) {
       void resource.reload();
     }
   }
@@ -112,6 +119,7 @@ export default function App() {
               error={(periods.data ? "" : periods.error) || plan.error}
               totals={totals}
               fixedExpenses={fixedExpenses}
+              categories={categories}
               onPlanChanged={reloadPlan}
               onRetry={retryAll}
               onNotify={setToast}
@@ -119,6 +127,13 @@ export default function App() {
           </>
         ) : screen === "deudas" ? (
           <DebtsView debts={debts} onRetry={retryAll} onNotify={setToast} />
+        ) : screen === "categorias" ? (
+          <CategoriesView
+            categories={categories}
+            onDeleted={reloadCategorized}
+            onRetry={retryAll}
+            onNotify={setToast}
+          />
         ) : (
           <SyncView sync={sync} onNotify={setToast} />
         )}

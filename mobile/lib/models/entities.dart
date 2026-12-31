@@ -52,6 +52,7 @@ final class Movement {
     this.exchangeRateCop,
     this.periodId,
     this.fixedExpenseId,
+    this.categoryId,
     this.createdAt,
     this.updatedAt,
     this.version = 0,
@@ -72,6 +73,7 @@ final class Movement {
   final String amountCop;
   final String? periodId;
   final String? fixedExpenseId;
+  final String? categoryId;
   final String? createdAt;
   final String? updatedAt;
   final int version;
@@ -95,6 +97,7 @@ final class Movement {
     amountCop: map['amount_cop']! as String,
     periodId: nullableText(map['period_id']),
     fixedExpenseId: nullableText(map['fixed_expense_id']),
+    categoryId: nullableText(map['category_id']),
     createdAt: nullableText(map['created_at']),
     updatedAt: nullableText(map['updated_at']),
     version: integerValue(map['version']),
@@ -112,6 +115,7 @@ final class FixedExpense {
     required this.description,
     required this.originalAmount,
     required this.currency,
+    this.categoryId,
     this.createdAt,
     this.updatedAt,
     this.version = 0,
@@ -123,6 +127,7 @@ final class FixedExpense {
   final String description;
   final String originalAmount;
   final String currency;
+  final String? categoryId;
   final String? createdAt;
   final String? updatedAt;
   final int version;
@@ -134,6 +139,7 @@ final class FixedExpense {
     description: map['description']! as String,
     originalAmount: map['original_amount']! as String,
     currency: map['currency']! as String,
+    categoryId: nullableText(map['category_id']),
     createdAt: nullableText(map['created_at']),
     updatedAt: nullableText(map['updated_at']),
     version: integerValue(map['version']),

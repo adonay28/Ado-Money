@@ -1,5 +1,7 @@
 package ado.adomoney.fixedexpense;
 
+import ado.adomoney.category.CategoryNotFoundException;
+import ado.adomoney.category.CategoryRepository;
 import ado.adomoney.movement.Movement;
 import ado.adomoney.movement.MovementConversionService;
 import ado.adomoney.movement.MovementRepository;
@@ -22,6 +24,7 @@ public class FixedExpenseService {
     private final FixedExpenseRepository repository;
     private final MovementRepository movementRepository;
     private final PeriodRepository periodRepository;
+    private final CategoryRepository categoryRepository;
     private final MovementConversionService conversionService;
     private final ChangeLogService changeLogService;
 
@@ -29,11 +32,13 @@ public class FixedExpenseService {
             FixedExpenseRepository repository,
             MovementRepository movementRepository,
             PeriodRepository periodRepository,
+            CategoryRepository categoryRepository,
             MovementConversionService conversionService,
             ChangeLogService changeLogService) {
         this.repository = repository;
         this.movementRepository = movementRepository;
         this.periodRepository = periodRepository;
+        this.categoryRepository = categoryRepository;
         this.conversionService = conversionService;
         this.changeLogService = changeLogService;
     }
@@ -47,10 +52,13 @@ public class FixedExpenseService {
 
     @Transactional
     public FixedExpenseResponse create(CreateFixedExpenseRequest request) {
+        validateCategory(request.categoryId());
+
         FixedExpense fixedExpense = new FixedExpense(
                 request.description().trim(),
                 request.originalAmount(),
                 request.currency());
+        fixedExpense.assignCategory(request.categoryId());
 
         FixedExpense saved = repository.saveAndFlush(fixedExpense);
         changeLogService.recordLocal(SyncEntityTypes.FIXED_EXPENSE, saved, ChangeOperation.UPSERT);
@@ -61,11 +69,13 @@ public class FixedExpenseService {
     public FixedExpenseResponse update(String id, CreateFixedExpenseRequest request) {
         FixedExpense fixedExpense = repository.findByIdAndDeletedAtIsNull(id)
                 .orElseThrow(() -> new FixedExpenseNotFoundException(id));
+        validateCategory(request.categoryId());
 
         fixedExpense.update(
                 request.description().trim(),
                 request.originalAmount(),
                 request.currency());
+        fixedExpense.assignCategory(request.categoryId());
         fixedExpense.markUpdated();
 
         FixedExpense saved = repository.saveAndFlush(fixedExpense);
@@ -111,10 +121,17 @@ public class FixedExpenseService {
                 amountCop,
                 request.periodId());
         movement.linkFixedExpense(id);
+        movement.assignCategory(fixedExpense.getCategoryId());
 
         Movement saved = movementRepository.saveAndFlush(movement);
         changeLogService.recordLocal(SyncEntityTypes.MOVEMENT, saved, ChangeOperation.UPSERT);
-        return toMovementResponse(saved);
+        return MovementResponse.from(saved);
+    }
+
+    private void validateCategory(String categoryId) {
+        if (categoryId != null && !categoryRepository.existsByIdAndDeletedAtIsNull(categoryId)) {
+            throw new CategoryNotFoundException(categoryId);
+        }
     }
 
     private BigDecimal storedRate(FixedExpense fixedExpense, ApplyFixedExpenseRequest request) {
@@ -135,20 +152,7 @@ public class FixedExpenseService {
                 fixedExpense.getId(),
                 fixedExpense.getDescription(),
                 fixedExpense.getOriginalAmount(),
-                fixedExpense.getCurrency());
-    }
-
-    private MovementResponse toMovementResponse(Movement movement) {
-        return new MovementResponse(
-                movement.getId(),
-                movement.getType(),
-                movement.getDate(),
-                movement.getDescription(),
-                movement.getOriginalAmount(),
-                movement.getCurrency(),
-                movement.getExchangeRateCop(),
-                movement.getAmountCop(),
-                movement.getPeriodId(),
-                movement.getFixedExpenseId());
+                fixedExpense.getCurrency(),
+                fixedExpense.getCategoryId());
     }
 }

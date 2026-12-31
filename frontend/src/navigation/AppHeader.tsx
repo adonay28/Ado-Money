@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import SyncIndicator from "../sync/SyncIndicator";
 import type { SyncState } from "../sync/useSyncStatus";
-import { CalendarIcon, CardIcon, CloseIcon, Logo, MenuIcon, SyncIcon } from "../ui/icons";
+import { CalendarIcon, CardIcon, CloseIcon, Logo, MenuIcon, SyncIcon, TagIcon } from "../ui/icons";
 
-export type Screen = "planificacion" | "deudas" | "sincronizacion";
+export type Screen = "planificacion" | "deudas" | "categorias" | "sincronizacion";
 export type BackendStatus = "pending" | "ok" | "error";
 
 interface AppHeaderProps {
@@ -16,6 +16,7 @@ interface AppHeaderProps {
 const screens = [
   { id: "planificacion", label: "Planificación", icon: <CalendarIcon /> },
   { id: "deudas", label: "Deudas", icon: <CardIcon /> },
+  { id: "categorias", label: "Categorías", icon: <TagIcon /> },
   { id: "sincronizacion", label: "Sincronización", icon: <SyncIcon /> },
 ] as const;
 

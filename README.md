@@ -22,13 +22,14 @@ Scaffold inicial creado y verificado el 2026-11-25, ampliado el mismo día con e
 - Tasa COP por la moneda extranjera capturada al asignar un gasto fijo en USD o EUR; no se guarda en la plantilla.
 - Protección contra asignar dos veces el mismo gasto fijo en una quincena.
 - Notificación breve de éxito al crear, editar o eliminar movimientos, crear quincenas y asignar gastos fijos.
-- Tema oscuro verde y naranja, adaptado a escritorio y móvil, con menú de secciones para alternar entre la planificación, las deudas y la sincronización.
+- Tema oscuro verde y naranja, adaptado a escritorio y móvil, con menú de secciones para alternar entre la planificación, las deudas, las categorías y la sincronización.
 - Variación de ingresos, gastos y saldo frente a la quincena anterior, calculada con los movimientos ya registrados.
 - Filtro por tipo y paginación en la tabla de movimientos.
 - Pantalla de deudas para recordar: alta, edición, eliminación y total en COP.
 - IDs UUID, borrado lógico y changelog monotónico para sincronización incremental.
 - Sincronización local-first por LAN con emparejamiento QR, tokens por dispositivo, `op_id` idempotente y descubrimiento mDNS.
 - Sección «Sincronización» en escritorio con QR, direcciones LAN y estado de los Android conectados.
+- Categorías con icono para movimientos y gastos fijos: lista inicial editable, pantalla propia para gestionarlas y columna en la tabla de movimientos.
 
 La frecuencia automática de gastos fijos y la vista financiera completa con filtros y reportes todavía no están implementadas.
 
@@ -82,6 +83,7 @@ Ado-Money/
 │       ├── period/                  # creación manual de quincenas
 │       ├── fixedexpense/            # gastos fijos y frecuencia
 │       ├── debt/                    # deudas para recordar
+│       ├── category/                # categorías y lista inicial
 │       ├── sync/                    # emparejamiento, outbox entrante y delta sync
 │       └── persistence/             # metadatos comunes y configuración SQLite
 ├── frontend/                        # React + Vite + TypeScript
@@ -92,6 +94,7 @@ Ado-Money/
 │       ├── periods/
 │       ├── fixedExpenses/
 │       ├── debts/
+│       ├── categories/
 │       ├── sync/                    # QR y estado de dispositivos Android
 │       ├── navigation/
 │       └── ui/                      # popups, menús, iconos y campos compartidos
@@ -106,7 +109,7 @@ Ado-Money/
 └── AI_HANDOFF.md                    # plan detallado de implementación
 ```
 
-Las carpetas `movement`, `movements`, `period`, `periods`, `fixedexpense`, `fixedExpenses`, `debt`, `debts` y `navigation` ya están implementadas; la consulta de planes vive en `backend/src/main/java/ado/adomoney/plan`.
+Las carpetas `movement`, `movements`, `period`, `periods`, `fixedexpense`, `fixedExpenses`, `debt`, `debts`, `category`, `categories`, `sync` y `navigation` ya están implementadas; la consulta de planes vive en `backend/src/main/java/ado/adomoney/plan`.
 
 ## Modelo de datos previsto
 
@@ -121,12 +124,19 @@ Movement
   exchangeRateCop  # requerido para USD o EUR
   amountCop
   periodId
+  categoryId       # opcional
 
 FixedExpense
   id
   description
   originalAmount
   currency: COP | USD | EUR
+  categoryId       # opcional
+
+Category
+  id
+  name
+  icon
 
 Debt
   id
@@ -142,7 +152,7 @@ Period
   endDate             # 14 días
 ```
 
-`Movement`, `FixedExpense`, `Debt` y `Period` ya están implementados. Todos usan UUID como clave primaria y guardan `createdAt`, `updatedAt`, `version`, `deletedAt` y `lastOpId`; las referencias de `Movement` también usan UUID. `Movement` guarda `periodId` y su `date` es opcional. La precisión y el redondeo de `amountCop` están definidos: 2 decimales con `HALF_UP`. Al asignar un gasto fijo en moneda extranjera se pide la tasa del momento; la plantilla no almacena tasa. La frecuencia automática de gastos fijos sigue pendiente.
+`Movement`, `FixedExpense`, `Category`, `Debt` y `Period` ya están implementados. Todos usan UUID como clave primaria y guardan `createdAt`, `updatedAt`, `version`, `deletedAt` y `lastOpId`; las referencias de `Movement` también usan UUID. `Movement` guarda `periodId` y su `date` es opcional. La precisión y el redondeo de `amountCop` están definidos: 2 decimales con `HALF_UP`. Al asignar un gasto fijo en moneda extranjera se pide la tasa del momento; la plantilla no almacena tasa. La frecuencia automática de gastos fijos sigue pendiente.
 
 El host registra cada mutación en `sync_change_log` con un `seq` monotónico. Los borrados son lógicos para propagar tombstones. `sync_operations` hace idempotente cada `opId` recibido y `sync_devices` conserva únicamente hashes de los tokens permanentes. Las bases antiguas con IDs numéricos se reconstruyen antes de Hibernate, conservan referencias e importes y generan un respaldo `.pre-sync-*.db` junto a la base original.
 
@@ -168,6 +178,12 @@ El host registra cada mutación en `sync_change_log` con un `seq` monotónico. L
 - `POST /api/debts` — crea una deuda con descripción, importe y moneda; exige tasa COP si la moneda es USD o EUR.
 - `PUT /api/debts/{id}` — edita una deuda y recalcula su equivalente en COP.
 - `DELETE /api/debts/{id}` — marca una deuda como eliminada; responde `204`.
+- `GET /api/categories` → lista las categorías con el número de movimientos y gastos fijos que las usan.
+- `POST /api/categories` — crea una categoría con nombre e icono; responde `409` si el nombre ya existe.
+- `PUT /api/categories/{id}` — cambia el nombre o el icono.
+- `DELETE /api/categories/{id}` — marca la categoría como eliminada y deja sin categoría los registros que la usaban; responde `204`.
+
+`categoryId` es opcional al crear o editar movimientos y gastos fijos; responde `404` si la categoría no existe. Omitirlo en un `PUT` deja el registro sin categoría.
 - `POST /api/sync/pairing-sessions` — genera un QR/token de emparejamiento de un solo uso; solo loopback.
 - `POST /api/sync/pair` — empareja un Android y entrega credenciales propias del dispositivo.
 - `POST /api/sync/push` — aplica operaciones del outbox con idempotencia por `opId` y LWW.
@@ -206,6 +222,14 @@ Variables opcionales:
 - `ADO_MONEY_MDNS`: `true` por defecto; `false` desactiva el anuncio mDNS.
 - `ADO_MONEY_BACKEND_PORT`: usado por Vite para apuntar el proxy al backend; `dev.sh` lo configura automáticamente.
 - `JAVA_HOME`: ruta del JDK.
+
+## Actualización de una base existente
+
+Antes de actualizar la app, crea un respaldo con `./backup.sh backup` y anota el nombre del archivo. `backup.sh verify` y `restore` sin argumento usan el respaldo más antiguo, no el último.
+
+Hibernate usa `ddl-auto=validate`. La migración previa añade la tabla `categories` y la columna opcional `category_id` en `movements` y `fixed_expenses`, tanto si la base todavía tiene IDs numéricos como si ya pasó por la migración de sincronización. Si la base ya estaba migrada, el arranque guarda antes un respaldo `.pre-categories-<fecha UTC>.db` junto al archivo. Los registros conservan importe, moneda, tasa y equivalente en COP, y quedan «Sin categoría».
+
+La lista inicial se crea una sola vez. La marca vive en `sync_settings` (`categories.seeded`), no en `PRAGMA user_version`. Los identificadores de esas seis categorías son deterministas, así que dos bases que aún no se han sincronizado no las duplican. Si el changelog ya tenía historial, la migración anota las categorías y vuelve a emitir los movimientos y gastos fijos para que los Android emparejados reciban `categoryId`.
 
 ## Sincronización Android por LAN
 
@@ -258,12 +282,12 @@ flutter test
 flutter build apk --release
 ```
 
-Resultado verificado el 2026-12-23:
+Resultado verificado el 2026-12-31:
 
-- 66 tests de backend en verde, incluidos migración UUID, conversión, validación, periodos, soft deletes, emparejamiento, push idempotente, deltas y seguridad LAN.
+- 79 tests de backend en verde, incluidos migración UUID, conversión, validación, periodos, soft deletes, emparejamiento, push idempotente, deltas, seguridad LAN, categorías y migración de una base anterior a la sincronización y de otra ya migrada.
 - Build y lint del frontend correctos.
-- 22 pruebas unitarias/widget de Flutter en verde y análisis estático sin incidencias.
-- Integración real Dart ↔ Spring Boot en verde: emparejamiento, pull inicial, gasto offline, push/pull, conversión canónica y heartbeat.
+- 23 pruebas de Flutter en verde, incluido el cambio de una categoría en la réplica local, y análisis estático sin incidencias.
+- Integración real Dart ↔ Spring Boot en verde contra un host temporal: emparejamiento, pull inicial, gasto offline, push/pull, conversión canónica y heartbeat.
 - APK Android release `0.1.0` con icono propio e instalable; la interfaz todavía debe probarse en un dispositivo físico o emulador.
 - Arranque real con SQLite y `ddl-auto=validate`, `GET /api/health` y flujo HTTP de sincronización verificados.
 
@@ -278,6 +302,7 @@ Los tests usan SQLite en memoria o archivos temporales y no deben tocar la base 
 5. **Deudas — completado:** menú de secciones y pantalla de deudas persistidas en SQLite con equivalente en COP.
 6. **Robustecimiento:** precisión, redondeo, respaldos (disponibles en `backup.sh`), migraciones y criterios de finalización.
 7. **Local-first LAN — completado:** UUID, tombstones, changelog, emparejamiento QR, mDNS, sync idempotente, estado Android en escritorio y cliente Flutter offline con outbox.
+8. **Categorías — completado:** lista inicial editable, categoría opcional en movimientos y gastos fijos, pantalla de gestión y réplica del tipo `category`.
 
 El detalle por hitos y criterios de aceptación está en [AI_HANDOFF.md](AI_HANDOFF.md).
 

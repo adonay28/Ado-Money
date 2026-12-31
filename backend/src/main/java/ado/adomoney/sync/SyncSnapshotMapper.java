@@ -1,5 +1,6 @@
 package ado.adomoney.sync;
 
+import ado.adomoney.category.Category;
 import ado.adomoney.debt.Debt;
 import ado.adomoney.fixedexpense.FixedExpense;
 import ado.adomoney.movement.Movement;
@@ -35,6 +36,7 @@ public class SyncSnapshotMapper {
                 snapshot.put("amountCop", decimal(movement.getAmountCop()));
                 snapshot.put("periodId", movement.getPeriodId());
                 snapshot.put("fixedExpenseId", movement.getFixedExpenseId());
+                snapshot.put("categoryId", movement.getCategoryId());
             }
             case SyncEntityTypes.PERIOD -> {
                 Period period = (Period) entity;
@@ -46,6 +48,7 @@ public class SyncSnapshotMapper {
                 snapshot.put("description", fixedExpense.getDescription());
                 snapshot.put("originalAmount", decimal(fixedExpense.getOriginalAmount()));
                 snapshot.put("currency", fixedExpense.getCurrency().name());
+                snapshot.put("categoryId", fixedExpense.getCategoryId());
             }
             case SyncEntityTypes.DEBT -> {
                 Debt debt = (Debt) entity;
@@ -54,6 +57,11 @@ public class SyncSnapshotMapper {
                 snapshot.put("currency", debt.getCurrency().name());
                 snapshot.put("exchangeRateCop", decimal(debt.getExchangeRateCop()));
                 snapshot.put("amountCop", decimal(debt.getAmountCop()));
+            }
+            case SyncEntityTypes.CATEGORY -> {
+                Category category = (Category) entity;
+                snapshot.put("name", category.getName());
+                snapshot.put("icon", category.getIcon().name());
             }
             default -> throw new IllegalArgumentException("Entidad de sincronización desconocida: " + entityType);
         }

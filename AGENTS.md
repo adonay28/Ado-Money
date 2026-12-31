@@ -32,6 +32,7 @@ Documentos de referencia:
 - Los gastos fijos y su frecuencia se configuran en la app.
 - Las deudas se guardan con descripción, importe y moneda; en USD su tasa COP por USD se captura al registrar la deuda (decisión confirmada el 2026-11-27).
 - Los ingresos se registran manualmente.
+- Las categorías son opcionales y las edita el usuario; la lista inicial se crea una sola vez. Eliminar una categoría nunca borra registros ni cambia importes (decisión confirmada el 2026-12-30).
 - No leer ni escribir la bóveda de Obsidian desde la app.
 
 Si una decisión no está definida, no la inventes. Déjala documentada como pendiente o pregunta al usuario.
@@ -126,11 +127,13 @@ Implementado:
 - Menú de secciones para alternar entre planificación y deudas.
 - Deudas persistidas en SQLite: `GET/POST /api/debts` y `PUT/DELETE /api/debts/{id}`, con alta, edición, eliminación y total en COP en el frontend.
 - Tasa COP por USD capturada al registrar una deuda en USD; equivalente en COP con 2 decimales y `HALF_UP`.
-- UUID y metadatos de sincronización en las cuatro entidades, borrado lógico y migración pre-Hibernate con respaldo para bases legacy.
+- UUID y metadatos de sincronización, borrado lógico y migración pre-Hibernate con respaldo para bases legacy.
 - Changelog monotónico, emparejamiento QR, tokens por dispositivo, push idempotente, pull incremental, LWW, heartbeat y mDNS con fallback IP:puerto.
 - Sección «Sincronización» en React con estado de dispositivos Android.
-- Cliente Flutter en `mobile/` con SQLite local, outbox atómico, gastos offline, sync al abrir/manual y réplicas de las cuatro entidades.
-- Tests de contexto, salud, conversión, validación, movimientos, periodos, planes, gastos fijos, deudas, migración y sincronización; pruebas unitarias/widget e integración real Flutter ↔ host.
+- Cliente Flutter en `mobile/` con SQLite local, outbox atómico, gastos offline, sync al abrir/manual y réplicas de periodos, movimientos, gastos fijos, deudas y categorías.
+- Categorías con icono: `GET/POST /api/categories` y `PUT/DELETE /api/categories/{id}`, pantalla de gestión, categoría opcional en movimientos y gastos fijos (el movimiento hereda la de su gasto fijo) y columna en la tabla.
+- Lista inicial de categorías creada una sola vez, marcada en `sync_settings`, con UUID deterministas. La migración añade `categories` y `category_id` sin depender de `ddl-auto` ni de `PRAGMA user_version`.
+- Tests de contexto, salud, conversión, validación, movimientos, periodos, planes, gastos fijos, deudas, categorías, migración y sincronización.
 
 No implementado todavía:
 
@@ -171,7 +174,7 @@ npm run lint
 
 Reglas:
 
-- Los tests de persistencia usan SQLite en memoria.
+- Los tests de persistencia usan SQLite en memoria; los de migración, un archivo temporal.
 - No uses `backend/data/ado-money.db` en los tests.
 - Añade pruebas para conversión, validación y periodos cuando esos módulos existan.
 - Verifica el arranque real y `/api/health` después de cambios de configuración.

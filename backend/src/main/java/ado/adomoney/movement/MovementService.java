@@ -1,5 +1,7 @@
 package ado.adomoney.movement;
 
+import ado.adomoney.category.CategoryNotFoundException;
+import ado.adomoney.category.CategoryRepository;
 import ado.adomoney.period.PeriodRepository;
 import ado.adomoney.plan.PeriodNotFoundException;
 import ado.adomoney.sync.ChangeLogService;
@@ -16,16 +18,19 @@ public class MovementService {
 
     private final MovementRepository repository;
     private final PeriodRepository periodRepository;
+    private final CategoryRepository categoryRepository;
     private final MovementConversionService conversionService;
     private final ChangeLogService changeLogService;
 
     public MovementService(
             MovementRepository repository,
             PeriodRepository periodRepository,
+            CategoryRepository categoryRepository,
             MovementConversionService conversionService,
             ChangeLogService changeLogService) {
         this.repository = repository;
         this.periodRepository = periodRepository;
+        this.categoryRepository = categoryRepository;
         this.conversionService = conversionService;
         this.changeLogService = changeLogService;
     }
@@ -33,6 +38,7 @@ public class MovementService {
     @Transactional
     public MovementResponse create(CreateMovementRequest request) {
         validatePeriod(request.periodId());
+        validateCategory(request.categoryId());
         BigDecimal amountCop = convert(request);
 
         Movement movement = new Movement(
@@ -44,10 +50,11 @@ public class MovementService {
                 storedRate(request),
                 amountCop,
                 request.periodId());
+        movement.assignCategory(request.categoryId());
 
         Movement saved = repository.saveAndFlush(movement);
         changeLogService.recordLocal(SyncEntityTypes.MOVEMENT, saved, ChangeOperation.UPSERT);
-        return toResponse(saved);
+        return MovementResponse.from(saved);
     }
 
     @Transactional
@@ -55,6 +62,7 @@ public class MovementService {
         Movement movement = repository.findByIdAndDeletedAtIsNull(id)
                 .orElseThrow(() -> new MovementNotFoundException(id));
         validatePeriod(request.periodId());
+        validateCategory(request.categoryId());
 
         movement.update(
                 request.type(),
@@ -65,11 +73,12 @@ public class MovementService {
                 storedRate(request),
                 convert(request),
                 request.periodId());
+        movement.assignCategory(request.categoryId());
         movement.markUpdated();
 
         Movement saved = repository.saveAndFlush(movement);
         changeLogService.recordLocal(SyncEntityTypes.MOVEMENT, saved, ChangeOperation.UPSERT);
-        return toResponse(saved);
+        return MovementResponse.from(saved);
     }
 
     @Transactional
@@ -84,13 +93,19 @@ public class MovementService {
     @Transactional(readOnly = true)
     public List<MovementResponse> list() {
         return repository.findByDeletedAtIsNullOrderByCreatedAtAsc().stream()
-                .map(this::toResponse)
+                .map(MovementResponse::from)
                 .toList();
     }
 
     private void validatePeriod(String periodId) {
         if (periodId != null && !periodRepository.existsByIdAndDeletedAtIsNull(periodId)) {
             throw new PeriodNotFoundException(periodId);
+        }
+    }
+
+    private void validateCategory(String categoryId) {
+        if (categoryId != null && !categoryRepository.existsByIdAndDeletedAtIsNull(categoryId)) {
+            throw new CategoryNotFoundException(categoryId);
         }
     }
 
@@ -105,19 +120,5 @@ public class MovementService {
         return request.currency().requiresCopRate()
                 ? request.exchangeRateCop()
                 : null;
-    }
-
-    private MovementResponse toResponse(Movement movement) {
-        return new MovementResponse(
-                movement.getId(),
-                movement.getType(),
-                movement.getDate(),
-                movement.getDescription(),
-                movement.getOriginalAmount(),
-                movement.getCurrency(),
-                movement.getExchangeRateCop(),
-                movement.getAmountCop(),
-                movement.getPeriodId(),
-                movement.getFixedExpenseId());
     }
 }

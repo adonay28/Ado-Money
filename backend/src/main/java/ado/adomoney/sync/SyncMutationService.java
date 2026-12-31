@@ -1,5 +1,11 @@
 package ado.adomoney.sync;
 
+import ado.adomoney.category.Category;
+import ado.adomoney.category.CategoryAlreadyExistsException;
+import ado.adomoney.category.CategoryNotFoundException;
+import ado.adomoney.category.CategoryRepository;
+import ado.adomoney.category.CategoryRequest;
+import ado.adomoney.category.CategoryService;
 import ado.adomoney.debt.CreateDebtRequest;
 import ado.adomoney.debt.Debt;
 import ado.adomoney.debt.DebtRepository;
@@ -37,6 +43,8 @@ public class SyncMutationService {
     private final PeriodRepository periodRepository;
     private final FixedExpenseRepository fixedExpenseRepository;
     private final DebtRepository debtRepository;
+    private final CategoryRepository categoryRepository;
+    private final CategoryService categoryService;
     private final MovementConversionService conversionService;
     private final ChangeLogService changeLogService;
     private final Validator validator;
@@ -48,6 +56,8 @@ public class SyncMutationService {
             PeriodRepository periodRepository,
             FixedExpenseRepository fixedExpenseRepository,
             DebtRepository debtRepository,
+            CategoryRepository categoryRepository,
+            CategoryService categoryService,
             MovementConversionService conversionService,
             ChangeLogService changeLogService,
             Validator validator,
@@ -57,6 +67,8 @@ public class SyncMutationService {
         this.periodRepository = periodRepository;
         this.fixedExpenseRepository = fixedExpenseRepository;
         this.debtRepository = debtRepository;
+        this.categoryRepository = categoryRepository;
+        this.categoryService = categoryService;
         this.conversionService = conversionService;
         this.changeLogService = changeLogService;
         this.validator = validator;
@@ -112,6 +124,9 @@ public class SyncMutationService {
                 changeOperation = ChangeOperation.UPSERT;
             } else if ("delete".equals(opType)) {
                 current.applyRemoteDelete(timestamp, operation.opId());
+                if (SyncEntityTypes.CATEGORY.equals(operation.entity())) {
+                    categoryService.clearAssignments(entityId);
+                }
                 changeOperation = ChangeOperation.DELETE;
             } else {
                 throw new SyncRejectedException("opType debe ser create, update o delete");
@@ -150,7 +165,8 @@ public class SyncMutationService {
         if (!SyncEntityTypes.MOVEMENT.equals(operation.entity())
                 && !SyncEntityTypes.PERIOD.equals(operation.entity())
                 && !SyncEntityTypes.FIXED_EXPENSE.equals(operation.entity())
-                && !SyncEntityTypes.DEBT.equals(operation.entity())) {
+                && !SyncEntityTypes.DEBT.equals(operation.entity())
+                && !SyncEntityTypes.CATEGORY.equals(operation.entity())) {
             throw new SyncRejectedException("Entidad desconocida: " + operation.entity());
         }
         if (!operation.opType().equalsIgnoreCase("create")
@@ -199,6 +215,7 @@ public class SyncMutationService {
             case SyncEntityTypes.PERIOD -> periodRepository.findById(id).orElse(null);
             case SyncEntityTypes.FIXED_EXPENSE -> fixedExpenseRepository.findById(id).orElse(null);
             case SyncEntityTypes.DEBT -> debtRepository.findById(id).orElse(null);
+            case SyncEntityTypes.CATEGORY -> categoryRepository.findById(id).orElse(null);
             default -> throw new SyncRejectedException("Entidad desconocida: " + entityType);
         };
     }
@@ -209,6 +226,7 @@ public class SyncMutationService {
             case SyncEntityTypes.PERIOD -> periodRepository.saveAndFlush((Period) entity);
             case SyncEntityTypes.FIXED_EXPENSE -> fixedExpenseRepository.saveAndFlush((FixedExpense) entity);
             case SyncEntityTypes.DEBT -> debtRepository.saveAndFlush((Debt) entity);
+            case SyncEntityTypes.CATEGORY -> categoryRepository.saveAndFlush((Category) entity);
             default -> throw new SyncRejectedException("Entidad desconocida: " + entityType);
         };
     }
@@ -237,6 +255,7 @@ public class SyncMutationService {
                                 request.originalAmount(), request.currency(), request.exchangeRateCop()),
                         request.periodId());
                 movement.linkFixedExpense(fixedExpenseId);
+                movement.assignCategory(validatedCategory(optionalText(payload, "categoryId")));
                 yield movement;
             }
             case SyncEntityTypes.PERIOD -> {
@@ -248,11 +267,13 @@ public class SyncMutationService {
             }
             case SyncEntityTypes.FIXED_EXPENSE -> {
                 CreateFixedExpenseRequest request = request(payload, CreateFixedExpenseRequest.class);
-                yield new FixedExpense(
+                FixedExpense fixedExpense = new FixedExpense(
                         id,
                         request.description().trim(),
                         request.originalAmount(),
                         request.currency());
+                fixedExpense.assignCategory(validatedCategory(request.categoryId()));
+                yield fixedExpense;
             }
             case SyncEntityTypes.DEBT -> {
                 CreateDebtRequest request = request(payload, CreateDebtRequest.class);
@@ -264,6 +285,12 @@ public class SyncMutationService {
                         storedRate(request),
                         conversionService.toCop(
                                 request.originalAmount(), request.currency(), request.exchangeRateCop()));
+            }
+            case SyncEntityTypes.CATEGORY -> {
+                CategoryRequest request = request(payload, CategoryRequest.class);
+                String name = request.name().trim();
+                rejectDuplicateName(name, id);
+                yield new Category(id, name, request.icon());
             }
             default -> throw new SyncRejectedException("Entidad desconocida: " + entityType);
         };
@@ -284,6 +311,7 @@ public class SyncMutationService {
                         conversionService.toCop(
                                 request.originalAmount(), request.currency(), request.exchangeRateCop()),
                         request.periodId());
+                ((Movement) entity).assignCategory(validatedCategory(request.categoryId()));
             }
             case SyncEntityTypes.PERIOD -> {
                 CreatePeriodRequest request = request(payload, CreatePeriodRequest.class);
@@ -296,8 +324,10 @@ public class SyncMutationService {
             }
             case SyncEntityTypes.FIXED_EXPENSE -> {
                 CreateFixedExpenseRequest request = request(payload, CreateFixedExpenseRequest.class);
-                ((FixedExpense) entity).update(
+                FixedExpense fixedExpense = (FixedExpense) entity;
+                fixedExpense.update(
                         request.description().trim(), request.originalAmount(), request.currency());
+                fixedExpense.assignCategory(validatedCategory(request.categoryId()));
             }
             case SyncEntityTypes.DEBT -> {
                 CreateDebtRequest request = request(payload, CreateDebtRequest.class);
@@ -309,7 +339,34 @@ public class SyncMutationService {
                         conversionService.toCop(
                                 request.originalAmount(), request.currency(), request.exchangeRateCop()));
             }
+            case SyncEntityTypes.CATEGORY -> {
+                CategoryRequest request = request(payload, CategoryRequest.class);
+                String name = request.name().trim();
+                rejectDuplicateName(name, entity.getId());
+                ((Category) entity).update(name, request.icon());
+            }
             default -> throw new SyncRejectedException("Entidad desconocida: " + entityType);
+        }
+    }
+
+    private String validatedCategory(String categoryId) {
+        if (categoryId == null || categoryId.isBlank()) {
+            return null;
+        }
+        String uuid = uuid(categoryId, "categoryId");
+        try {
+            categoryService.validateAssignable(uuid);
+        } catch (CategoryNotFoundException exception) {
+            throw new SyncRejectedException("La categoría no existe", exception);
+        }
+        return uuid;
+    }
+
+    private void rejectDuplicateName(String name, String ownId) {
+        try {
+            categoryService.validateUniqueName(name, ownId);
+        } catch (CategoryAlreadyExistsException exception) {
+            throw new SyncRejectedException(exception.getMessage(), exception);
         }
     }
 

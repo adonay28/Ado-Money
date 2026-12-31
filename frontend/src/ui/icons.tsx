@@ -71,6 +71,41 @@ export const UnlinkIcon = createIcon(
   <path d="M10 7H7a5 5 0 0 0 0 10h3M14 7h3a5 5 0 0 1 3.5 8.5M14 17h1M4 4l16 16" />,
 );
 
+export const TagIcon = createIcon(
+  <path d="M4 5.5A1.5 1.5 0 0 1 5.5 4h6.2l8.4 8.4a1.5 1.5 0 0 1 0 2.1l-5.6 5.6a1.5 1.5 0 0 1-2.1 0L4 11.7ZM8.5 8.5h.01" />,
+);
+export const BriefcaseIcon = createIcon(
+  <path d="M5 8h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1ZM9 8V5h6v3M4 13h16" />,
+);
+export const HomeIcon = createIcon(<path d="M4 11.5 12 4l8 7.5M6 10v10h12V10M10 20v-6h4v6" />);
+export const CutleryIcon = createIcon(
+  <path d="M7 3v18M4 3v5a3 3 0 0 0 6 0V3M17 21v-7M17 14h-2.5V7.5C14.5 5 15.5 3.5 17 3Z" />,
+);
+export const CarIcon = createIcon(
+  <path d="M4 12l1.8-5a1.5 1.5 0 0 1 1.4-1h9.6a1.5 1.5 0 0 1 1.4 1l1.8 5v5H4ZM4 12h16M6 17v2.5M18 17v2.5M7.5 14.5h.01M16.5 14.5h.01" />,
+);
+export const PlayIcon = createIcon(
+  <path d="M4 5h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1ZM10 9v6l5-3Z" />,
+);
+export const HeartIcon = createIcon(
+  <path d="M12 20s-8-4.9-8-10.6A4.4 4.4 0 0 1 12 7a4.4 4.4 0 0 1 8 2.4C20 15.1 12 20 12 20Z" />,
+);
+export const BookIcon = createIcon(
+  <path d="M12 6.5C10 5 7 4.5 4 5v13c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5V5c-3-.5-6 0-8 1.5ZM12 6.5v13" />,
+);
+export const BagIcon = createIcon(<path d="M5.5 8h13l1 12h-15ZM9 11V7a3 3 0 0 1 6 0v4" />);
+export const BoltIcon = createIcon(<path d="M13 3 5 13.5h6L10 21l8.5-11h-6Z" />);
+export const PlaneIcon = createIcon(
+  <path d="M10 14.5 3 13l1.5-2 6 .5L16 5.5a2 2 0 0 1 3 3l-6 5.5.5 6-2 1.5Z" />,
+);
+export const GiftIcon = createIcon(
+  <path d="M4 8h16v4H4ZM5.5 12v8h13v-8M12 8v12M12 8c-5 0-5-4.5-2.5-4.5C11 3.5 12 5.5 12 8c0-2.5 1-4.5 2.5-4.5C17 3.5 17 8 12 8Z" />,
+);
+export const PawIcon = createIcon(
+  <path d="M12 12.5c2.6 0 5 2.7 5 5 0 1.8-1.5 2.5-2.8 2.2a10 10 0 0 0-4.4 0C8.5 20 7 19.3 7 17.5c0-2.3 2.4-5 5-5ZM5 10.5v1.5M9.5 5.5V8M14.5 5.5V8M19 10.5v1.5" />,
+);
+export const DotsIcon = createIcon(<path strokeWidth="3" d="M5 12h.01M12 12h.01M19 12h.01" />);
+
 export function MoreIcon() {
   return (
     <svg className="icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">

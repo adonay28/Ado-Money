@@ -8,5 +8,6 @@ public record FixedExpenseResponse(
         String id,
         String description,
         BigDecimal originalAmount,
-        MovementCurrency currency) {
+        MovementCurrency currency,
+        String categoryId) {
 }

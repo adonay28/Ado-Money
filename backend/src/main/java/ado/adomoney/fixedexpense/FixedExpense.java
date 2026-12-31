@@ -24,6 +24,9 @@ public class FixedExpense extends SyncEntity {
     @Column(name = "currency", nullable = false, length = 10)
     private MovementCurrency currency;
 
+    @Column(name = "category_id", length = 36, columnDefinition = "TEXT")
+    private String categoryId;
+
     protected FixedExpense() {
     }
 
@@ -48,6 +51,15 @@ public class FixedExpense extends SyncEntity {
 
     public MovementCurrency getCurrency() {
         return currency;
+    }
+
+    public String getCategoryId() {
+        return categoryId;
+    }
+
+    /** Un valor nulo deja el registro sin categoría. */
+    public void assignCategory(String categoryId) {
+        this.categoryId = categoryId;
     }
 
     public void update(String description, BigDecimal originalAmount, MovementCurrency currency) {
