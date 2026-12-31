@@ -2,22 +2,26 @@ import { useState, type FormEvent } from "react";
 import {
   createMovement,
   updateMovement,
+  type CategoryResponse,
   type CreateMovementRequest,
   type MovementResponse,
   type MovementType,
   type PeriodResponse,
 } from "../api";
+import CategoryField from "../categories/CategoryField";
 import { parseAmountInput, toAmountInput } from "../format";
 import { formatPeriodRangeWithYear } from "../periods/periodFormat";
 import { ExpenseIcon, IncomeIcon } from "../ui/icons";
 import Modal, { ModalActions } from "../ui/Modal";
 import MoneyFields, { type MoneyValue } from "../ui/MoneyFields";
 import SegmentedControl from "../ui/SegmentedControl";
+import type { Resource } from "../useResource";
 
 interface MovementDialogProps {
   type: MovementType;
   movement?: MovementResponse;
   periods: PeriodResponse[];
+  categories: Resource<CategoryResponse[]>;
   periodId?: number;
   /** Abre el popup con el foco en la quincena, para trasladar el movimiento. */
   focusPeriod?: boolean;
@@ -34,6 +38,7 @@ export default function MovementDialog({
   type: initialType,
   movement,
   periods,
+  categories,
   periodId: visiblePeriodId,
   focusPeriod = false,
   onClose,
@@ -42,6 +47,7 @@ export default function MovementDialog({
   const [type, setType] = useState(initialType);
   const [date, setDate] = useState(movement?.date ?? "");
   const [description, setDescription] = useState(movement?.description ?? "");
+  const [categoryId, setCategoryId] = useState(String(movement?.categoryId ?? ""));
   const [periodId, setPeriodId] = useState(String(movement?.periodId ?? visiblePeriodId ?? ""));
   const [money, setMoney] = useState<MoneyValue>({
     amount: toAmountInput(movement?.originalAmount),
@@ -67,6 +73,7 @@ export default function MovementDialog({
       currency: money.currency,
       ...(money.currency !== "COP" ? { exchangeRateCop: parseAmountInput(money.rate) } : {}),
       periodId: periodId ? Number(periodId) : undefined,
+      categoryId: categoryId ? Number(categoryId) : undefined,
     };
 
     const save = movement ? updateMovement(movement.id, payload) : createMovement(payload);
@@ -109,6 +116,8 @@ export default function MovementDialog({
               onChange={(event) => setDescription(event.target.value)}
             />
           </div>
+
+          <CategoryField categories={categories} value={categoryId} onChange={setCategoryId} />
 
           <MoneyFields value={money} onChange={setMoney} />
 

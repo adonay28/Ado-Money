@@ -1,5 +1,6 @@
 import { useState } from "react";
-import type { MovementResponse } from "../api";
+import type { CategoryResponse, MovementResponse } from "../api";
+import CategoryLabel from "../categories/CategoryLabel";
 import { formatCop, formatOriginal, formatRate } from "../format";
 import { formatDate } from "../periods/periodFormat";
 import ActionMenu from "../ui/ActionMenu";
@@ -36,6 +37,7 @@ function matches(movement: MovementResponse, filter: Filter): boolean {
 interface MovementListProps {
   subtitle: string;
   movements: MovementResponse[];
+  categories: CategoryResponse[] | null;
   /** Movimiento recién creado: la lista salta a su página y lo resalta. */
   recentId: number | null;
   onEdit: (movement: MovementResponse) => void;
@@ -46,6 +48,7 @@ interface MovementListProps {
 export default function MovementList({
   subtitle,
   movements,
+  categories,
   recentId,
   onEdit,
   onMove,
@@ -116,6 +119,7 @@ export default function MovementList({
               <tr>
                 <th scope="col">Concepto</th>
                 <th scope="col">Tipo</th>
+                <th scope="col">Categoría</th>
                 <th scope="col">Fecha</th>
                 <th scope="col" className="numeric">Monto en COP</th>
                 <th scope="col" className="numeric">Acciones</th>
@@ -126,6 +130,7 @@ export default function MovementList({
                 <MovementRow
                   key={movement.id}
                   movement={movement}
+                  categories={categories}
                   recent={movement.id === recentId}
                   onEdit={onEdit}
                   onMove={onMove}
@@ -182,12 +187,20 @@ export default function MovementList({
   );
 }
 
-interface MovementRowProps extends Pick<MovementListProps, "onEdit" | "onMove" | "onDelete"> {
+interface MovementRowProps
+  extends Pick<MovementListProps, "categories" | "onEdit" | "onMove" | "onDelete"> {
   movement: MovementResponse;
   recent: boolean;
 }
 
-function MovementRow({ movement, recent, onEdit, onMove, onDelete }: MovementRowProps) {
+function MovementRow({
+  movement,
+  categories,
+  recent,
+  onEdit,
+  onMove,
+  onDelete,
+}: MovementRowProps) {
   const income = movement.type === "INCOME";
   const fixed = movement.fixedExpenseId !== null;
   const tone = income ? "income" : fixed ? "fixed" : "expense";
@@ -212,6 +225,9 @@ function MovementRow({ movement, recent, onEdit, onMove, onDelete }: MovementRow
           {income ? "Ingreso" : fixed ? "Gasto fijo" : "Gasto"}
         </span>
       </td>
+      <td className="cell-category">
+        <CategoryLabel categoryId={movement.categoryId} categories={categories} />
+      </td>
       <td className="cell-date">{movement.date ? formatDate(movement.date) : "Sin fecha"}</td>
       <td className="cell-amount numeric">
         <strong className={income ? "amount income" : "amount expense"}>
@@ -219,9 +235,13 @@ function MovementRow({ movement, recent, onEdit, onMove, onDelete }: MovementRow
         </strong>
         {showOriginal && (
           <small>
-            {formatOriginal(movement.originalAmount, movement.currency)}
-            {movement.exchangeRateCop !== null &&
-              ` · ${formatRate(movement.exchangeRateCop, movement.currency)}`}
+            <span>{formatOriginal(movement.originalAmount, movement.currency)}</span>
+            {movement.exchangeRateCop !== null && (
+              <>
+                <span className="separator"> · </span>
+                <span>{formatRate(movement.exchangeRateCop, movement.currency)}</span>
+              </>
+            )}
           </small>
         )}
       </td>

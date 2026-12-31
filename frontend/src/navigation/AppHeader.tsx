@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { CalendarIcon, CardIcon, CloseIcon, Logo, MenuIcon } from "../ui/icons";
+import { CalendarIcon, CardIcon, CloseIcon, Logo, MenuIcon, TagIcon } from "../ui/icons";
 
-export type Screen = "planificacion" | "deudas";
+export type Screen = "planificacion" | "deudas" | "categorias";
 export type BackendStatus = "pending" | "ok" | "error";
 
 interface AppHeaderProps {
@@ -13,6 +13,7 @@ interface AppHeaderProps {
 const screens = [
   { id: "planificacion", label: "Planificación", icon: <CalendarIcon /> },
   { id: "deudas", label: "Deudas", icon: <CardIcon /> },
+  { id: "categorias", label: "Categorías", icon: <TagIcon /> },
 ] as const;
 
 const statusLabels: Record<BackendStatus, string> = {

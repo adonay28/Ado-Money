@@ -30,6 +30,7 @@ El código vive fuera de la bóveda. La app no debe leer ni escribir notas de Ob
 | Inicio de periodo | Normalmente viernes |
 | Gastos fijos | Se configuran en la app, incluida su frecuencia |
 | Deudas | Confirmado el 2026-11-27: se guardan en SQLite desde una pantalla propia con descripción, importe y moneda; la tasa COP correspondiente se captura al registrar la deuda |
+| Categorías | Confirmado el 2026-12-30: la app trae una lista inicial que el usuario puede editar; son opcionales |
 | Ingresos | Registro manual desde la app |
 
 No consultar tasas de cambio externas. No crear periodos futuros automáticamente.
@@ -70,6 +71,10 @@ Valores temporales del scaffold que no son decisiones de negocio:
 - Manejo de errores de validación con respuestas 400, quincena, gasto fijo o deuda inexistente con 404 y gasto fijo ya asignado con 409.
 - Entidad `Debt`, repositorio, DTOs y servicio de deudas; conserva importe y moneda originales, captura la tasa para USD o EUR y calcula `amountCop` con 2 decimales mediante `HALF_UP`.
 - `GET/POST /api/debts` y `PUT/DELETE /api/debts/{id}`.
+- Entidad `Category`, repositorio, DTOs y servicio; `GET/POST /api/categories` y `PUT/DELETE /api/categories/{id}`. El listado incluye cuántos movimientos y gastos fijos usan cada una.
+- `DefaultCategories` crea la lista inicial una sola vez por base de datos y lo marca con `PRAGMA user_version = 1`. Si se necesitan más pasos de este tipo, usa el siguiente número y no reutilices el 1.
+- `Movement.categoryId` y `FixedExpense.categoryId` son opcionales y no tienen clave foránea, igual que `periodId` y `fixedExpenseId`; `CategoryService.delete` los limpia en la misma transacción.
+- `Category.icon` se guarda como texto validado con `CategoryIcon`, sin `@Enumerated`, para que Hibernate no genere un `CHECK` que SQLite no permite ampliar.
 
 ### Frontend
 
@@ -97,6 +102,10 @@ Valores temporales del scaffold que no son decisiones de negocio:
 - Notificación breve de éxito al crear o editar movimientos, eliminar movimientos, crear quincenas y asignar gastos fijos.
 - Menú de secciones para alternar entre planificación y deudas.
 - Pantalla de deudas con alta, edición, eliminación, tasa condicional para moneda extranjera y total en COP.
+- Pantalla de categorías en `frontend/src/categories/` con alta, edición, eliminación y selector de icono. Antes de eliminar muestra cuántos registros quedarán «Sin categoría».
+- Selector de categoría en los popups de movimiento y gasto fijo, columna Categoría con icono en la tabla y categoría en las tarjetas de gastos fijos.
+- Un icono nuevo se añade en `CategoryIcon` (backend), `CategoryIconName` (`api.ts`) y `categoryIcons.tsx`.
+- La vista de tarjetas para móvil empieza en 860 px y el panel de gastos fijos baja debajo de la tabla en 1100 px, para que quepa la columna Categoría.
 
 ## 6. Arquitectura objetivo
 
@@ -109,6 +118,7 @@ backend/src/main/java/ado/adomoney/
 ├── period/         # creación manual de quincenas
 ├── fixedexpense/   # gastos fijos repetibles
 ├── debt/           # deudas para recordar
+├── category/       # categorías y lista inicial
 └── persistence/    # configuración SQLite
 
 frontend/src/
@@ -118,6 +128,7 @@ frontend/src/
 ├── periods/
 ├── fixedExpenses/
 ├── debts/
+├── categories/
 └── navigation/
 ```
 
@@ -139,12 +150,19 @@ Movement
   amountCop
   periodId
   fixedExpenseId         # opcional; enlaza el movimiento con su plantilla
+  categoryId             # opcional
 
 FixedExpense
   id
   description
   originalAmount
   currency: COP | USD | EUR
+  categoryId             # opcional
+
+Category
+  id
+  name
+  icon
 
 Debt
   id
@@ -178,6 +196,8 @@ Reglas importantes:
 - `POST /api/fixed-expenses/{id}/apply`
 - `GET/POST /api/debts`
 - `PUT/DELETE /api/debts/{id}`
+- `GET/POST /api/categories`
+- `PUT/DELETE /api/categories/{id}`
 - `GET /api/plan?periodId=...`
 
 Validaciones mínimas:
@@ -192,6 +212,7 @@ Validaciones mínimas:
 - La asignación de un gasto fijo requiere una quincena existente y, para moneda extranjera, una tasa mayor que cero.
 - No asignar dos veces el mismo gasto fijo a la misma quincena.
 - Descripción no vacía en deudas, importe mayor que cero y tasa COP obligatoria para deudas en moneda extranjera.
+- Nombre de categoría no vacío, de hasta 40 caracteres y sin repetir (no distingue mayúsculas); icono de la lista. La categoría de un movimiento o gasto fijo debe existir.
 
 ## 9. Plan por hitos
 
@@ -256,7 +277,7 @@ Criterio de aceptación implementado: el usuario agrega gastos repetibles, los v
 ### Hito 5 — Robustecimiento
 
 1. Confirmar precisión y redondeo.
-2. Añadir respaldo de SQLite y estrategia de migraciones. Respaldo implementado en `backup.sh` (copia en caliente, verificación de integridad y restauración con copia de emergencia); la estrategia de migraciones sigue pendiente.
+2. Añadir respaldo de SQLite y estrategia de migraciones. Respaldo implementado en `backup.sh` (copia en caliente, verificación de integridad y restauración con copia de emergencia); las migraciones actuales se hacen al arrancar (`ddl-auto=update`, `SqliteSchemaMigration` y `DefaultCategories`); queda por decidir si hace falta una herramienta dedicada.
 3. Probar flujos completos.
 4. Documentar instalación y recuperación de datos.
 5. Confirmar criterio de finalización con el usuario.
@@ -272,6 +293,17 @@ Criterio de aceptación implementado: el usuario agrega gastos repetibles, los v
 
 Criterio de aceptación: el usuario cambia a la sección «Deudas», registra deudas en COP, USD o EUR, ve su equivalente en COP y puede editarlas o eliminarlas.
 
+### Hito 7 — Categorías — completado el 2026-12-30
+
+- [x] Lista inicial con icono: Trabajo, Vivienda, Alimentación, Transporte, Entretenimiento y Otros. Las que se eliminan no reaparecen al reiniciar.
+- [x] Pantalla para agregar, editar y eliminar categorías.
+- [x] Categoría opcional en movimientos y gastos fijos; el movimiento creado desde un gasto fijo hereda la suya.
+- [x] Columna Categoría con icono en la tabla, también en móvil.
+- [x] Eliminar una categoría en uso deja sus registros «Sin categoría», con aviso previo de cuántos son.
+- [x] Migración probada con bases de la versión anterior, sin perder registros ni cambiar importes, monedas o tasas.
+
+Criterio de aceptación: el usuario clasifica sus movimientos y gastos fijos con categorías que puede cambiar, y sus datos anteriores se conservan intactos.
+
 ## 10. Estrategia de pruebas
 
 Backend:
@@ -281,6 +313,8 @@ Backend:
 - Tests de creación manual de periodos, duplicados, selección inicial y plan por rango de fechas.
 - Tests de gastos fijos: alta, validación, edición, eliminación, asignación COP/USD/EUR, tasa obligatoria, duplicados por quincena y quincenas o gastos inexistentes.
 - Tests de deudas: alta, listado, validación, conversión COP/USD/EUR con redondeo, edición, eliminación e ids inexistentes.
+- Tests de categorías: alta, validación, nombres repetidos, edición, eliminación en uso sin alterar importes, herencia desde gastos fijos e ids inexistentes.
+- `CategoryMigrationTest` arranca la app sobre un archivo temporal con el esquema anterior, comprueba que los registros no cambian y que la lista inicial se crea una sola vez.
 - Test de contexto con SQLite en memoria.
 - No usar la base de datos real del usuario en los tests.
 
@@ -316,5 +350,7 @@ npm run build
 Los hitos 1 y 2 quedaron completados y verificados el 2026-11-25. El 2026-11-27 se agregó la asignación manual de gastos fijos y, a continuación, el menú de secciones con la pantalla de deudas: 50 pruebas de backend en verde, `npm run build` y `npm run lint` correctos, y verificación real de `/api/health`, `/api/debts`, la conversión COP/USD/EUR de deudas y el rechazo de deudas en moneda extranjera sin tasa (400), usando una base SQLite temporal.
 
 También el 2026-11-27 se corrigió el error al guardar deudas en EUR sobre bases SQLite creadas antes del soporte de EUR: Hibernate no modifica los `CHECK` existentes, así que al arrancar se reconstruyen `movements`, `debts` y `fixed_expenses` para admitir EUR, conservando filas y secuencias. Quedaron 61 pruebas de backend en verde.
+
+El 2026-12-30 se añadieron las categorías (hito 7): 73 pruebas de backend en verde, `npm run build` y `npm run lint` correctos, y recorrido real en escritorio y móvil sobre una base creada por la versión anterior.
 
 Siguiente hito sugerido: definir con el usuario si los gastos fijos necesitan frecuencia y generación automática, además de desactivación lógica. Después, actualizar `Seguimiento_Finanzas_Personales.md` y `98_Logs_IA/log_actividad.md` en la bóveda desde fuera de la app.

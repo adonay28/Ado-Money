@@ -2,6 +2,7 @@ import { useState, type DragEvent } from "react";
 import {
   applyFixedExpense,
   deleteMovement,
+  type CategoryResponse,
   type FixedExpenseResponse,
   type MovementResponse,
   type MovementType,
@@ -29,6 +30,7 @@ interface PlanViewProps {
   error: string;
   totals: Map<number, PeriodTotals> | null;
   fixedExpenses: Resource<FixedExpenseResponse[]>;
+  categories: Resource<CategoryResponse[]>;
   onPlanChanged: () => Promise<void>;
   onRetry: () => void;
   onNotify: (message: string) => void;
@@ -48,6 +50,7 @@ export default function PlanView({
   error,
   totals,
   fixedExpenses,
+  categories,
   onPlanChanged,
   onRetry,
   onNotify,
@@ -214,6 +217,7 @@ export default function PlanView({
         <MovementList
           subtitle={formatPeriodRangeWithYear(plan)}
           movements={plan.movements}
+          categories={categories.data}
           recentId={recentId}
           onEdit={(movement) => setDialog({ type: movement.type, movement })}
           onMove={
@@ -261,6 +265,7 @@ export default function PlanView({
 
       <FixedExpensesPanel
         fixedExpenses={fixedExpenses}
+        categories={categories}
         appliedIds={appliedIds}
         canApply={plan !== null && !stale && !applying}
         onApply={startApply}
@@ -272,6 +277,7 @@ export default function PlanView({
           type={dialog.type}
           movement={dialog.movement}
           periods={periods}
+          categories={categories}
           periodId={plan?.periodId}
           focusPeriod={dialog.focusPeriod}
           onClose={() => setDialog(null)}

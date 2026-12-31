@@ -2,22 +2,32 @@ import { useState, type FormEvent } from "react";
 import {
   createFixedExpense,
   updateFixedExpense,
+  type CategoryResponse,
   type CreateFixedExpenseRequest,
   type FixedExpenseResponse,
 } from "../api";
+import CategoryField from "../categories/CategoryField";
 import { parseAmountInput, toAmountInput } from "../format";
 import { RepeatIcon } from "../ui/icons";
 import Modal, { ModalActions } from "../ui/Modal";
 import MoneyFields, { type MoneyValue } from "../ui/MoneyFields";
+import type { Resource } from "../useResource";
 
 interface FixedExpenseDialogProps {
   fixedExpense?: FixedExpenseResponse;
+  categories: Resource<CategoryResponse[]>;
   onClose: () => void;
   onSaved: (message: string) => void;
 }
 
-export default function FixedExpenseDialog({ fixedExpense, onClose, onSaved }: FixedExpenseDialogProps) {
+export default function FixedExpenseDialog({
+  fixedExpense,
+  categories,
+  onClose,
+  onSaved,
+}: FixedExpenseDialogProps) {
   const [description, setDescription] = useState(fixedExpense?.description ?? "");
+  const [categoryId, setCategoryId] = useState(String(fixedExpense?.categoryId ?? ""));
   const [money, setMoney] = useState<MoneyValue>({
     amount: toAmountInput(fixedExpense?.originalAmount),
     currency: fixedExpense?.currency ?? "COP",
@@ -35,6 +45,7 @@ export default function FixedExpenseDialog({ fixedExpense, onClose, onSaved }: F
       description: description.trim(),
       originalAmount: parseAmountInput(money.amount),
       currency: money.currency,
+      categoryId: categoryId ? Number(categoryId) : undefined,
     };
 
     const save = fixedExpense
@@ -80,6 +91,7 @@ export default function FixedExpenseDialog({ fixedExpense, onClose, onSaved }: F
               onChange={(event) => setDescription(event.target.value)}
             />
           </div>
+          <CategoryField categories={categories} value={categoryId} onChange={setCategoryId} />
           <MoneyFields value={money} onChange={setMoney} withRate={false} />
         </div>
 

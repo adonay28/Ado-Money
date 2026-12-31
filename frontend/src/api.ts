@@ -14,6 +14,7 @@ export interface CreateMovementRequest {
   currency: MovementCurrency;
   exchangeRateCop?: string;
   periodId?: number;
+  categoryId?: number;
 }
 
 export interface MovementResponse {
@@ -27,6 +28,7 @@ export interface MovementResponse {
   amountCop: number;
   periodId: number | null;
   fixedExpenseId: number | null;
+  categoryId: number | null;
 }
 
 export interface FixedExpenseResponse {
@@ -34,12 +36,14 @@ export interface FixedExpenseResponse {
   description: string;
   originalAmount: number;
   currency: MovementCurrency;
+  categoryId: number | null;
 }
 
 export interface CreateFixedExpenseRequest {
   description: string;
   originalAmount: string;
   currency: MovementCurrency;
+  categoryId?: number;
 }
 
 export interface ApplyFixedExpenseRequest {
@@ -61,6 +65,37 @@ export interface CreateDebtRequest {
   originalAmount: string;
   currency: MovementCurrency;
   exchangeRateCop?: string;
+}
+
+export type CategoryIconName =
+  | "WORK"
+  | "HOME"
+  | "FOOD"
+  | "TRANSPORT"
+  | "ENTERTAINMENT"
+  | "OTHER"
+  | "HEALTH"
+  | "EDUCATION"
+  | "SHOPPING"
+  | "SERVICES"
+  | "PHONE"
+  | "TRAVEL"
+  | "GIFT"
+  | "PET"
+  | "SAVINGS"
+  | "TAG";
+
+export interface CategoryResponse {
+  id: number;
+  name: string;
+  icon: CategoryIconName;
+  movementCount: number;
+  fixedExpenseCount: number;
+}
+
+export interface CategoryRequest {
+  name: string;
+  icon: CategoryIconName;
 }
 
 export interface PeriodResponse {
@@ -255,4 +290,37 @@ export function updateDebt(
 
 export function deleteDebt(id: number, signal?: AbortSignal): Promise<void> {
   return request<void>(`/api/debts/${id}`, { method: "DELETE", signal });
+}
+
+export function fetchCategories(signal?: AbortSignal): Promise<CategoryResponse[]> {
+  return request<CategoryResponse[]>("/api/categories", { signal });
+}
+
+export function createCategory(
+  category: CategoryRequest,
+  signal?: AbortSignal,
+): Promise<CategoryResponse> {
+  return request<CategoryResponse>("/api/categories", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(category),
+    signal,
+  });
+}
+
+export function updateCategory(
+  id: number,
+  category: CategoryRequest,
+  signal?: AbortSignal,
+): Promise<CategoryResponse> {
+  return request<CategoryResponse>(`/api/categories/${id}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(category),
+    signal,
+  });
+}
+
+export function deleteCategory(id: number, signal?: AbortSignal): Promise<void> {
+  return request<void>(`/api/categories/${id}`, { method: "DELETE", signal });
 }

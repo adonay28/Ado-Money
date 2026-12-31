@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { deleteFixedExpense, type FixedExpenseResponse } from "../api";
+import { deleteFixedExpense, type CategoryResponse, type FixedExpenseResponse } from "../api";
+import CategoryLabel from "../categories/CategoryLabel";
 import ConfirmDialog from "../ConfirmDialog";
 import { formatOriginal } from "../format";
 import ActionMenu from "../ui/ActionMenu";
@@ -10,6 +11,7 @@ import FixedExpenseDialog from "./FixedExpenseDialog";
 
 interface FixedExpensesPanelProps {
   fixedExpenses: Resource<FixedExpenseResponse[]>;
+  categories: Resource<CategoryResponse[]>;
   appliedIds: Set<number>;
   canApply: boolean;
   onApply: (fixedExpense: FixedExpenseResponse) => void;
@@ -20,6 +22,7 @@ const AVATAR_TONES = 5;
 
 export default function FixedExpensesPanel({
   fixedExpenses,
+  categories,
   appliedIds,
   canApply,
   onApply,
@@ -101,7 +104,15 @@ export default function FixedExpensesPanel({
                 </span>
                 <div className="fixed-expense-info">
                   <strong title={fixedExpense.description}>{fixedExpense.description}</strong>
-                  <span>{formatOriginal(fixedExpense.originalAmount, fixedExpense.currency)}</span>
+                  <span className="fixed-expense-amount">
+                    {formatOriginal(fixedExpense.originalAmount, fixedExpense.currency)}
+                  </span>
+                  {fixedExpense.categoryId !== null && (
+                    <CategoryLabel
+                      categoryId={fixedExpense.categoryId}
+                      categories={categories.data}
+                    />
+                  )}
                 </div>
                 <ActionMenu
                   label={`Más acciones para ${fixedExpense.description}`}
@@ -154,6 +165,7 @@ export default function FixedExpensesPanel({
       {dialog && (
         <FixedExpenseDialog
           fixedExpense={dialog.fixedExpense}
+          categories={categories}
           onClose={() => setDialog(null)}
           onSaved={(message) => {
             void reload();

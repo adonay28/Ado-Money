@@ -26,6 +26,7 @@ Scaffold inicial creado y verificado el 2026-11-25, ampliado el mismo día con e
 - Variación de ingresos, gastos y saldo frente a la quincena anterior, calculada con los movimientos ya registrados.
 - Filtro por tipo y paginación en la tabla de movimientos.
 - Pantalla de deudas para recordar: alta, edición, eliminación y total en COP.
+- Categorías con icono para movimientos y gastos fijos: lista inicial editable, pantalla propia para gestionarlas y columna en la tabla de movimientos.
 
 La frecuencia automática de gastos fijos y la vista financiera completa con filtros y reportes todavía no están implementadas.
 
@@ -48,6 +49,7 @@ La frecuencia automática de gastos fijos y la vista financiera completa con fil
 | Inicio de periodo | Normalmente viernes |
 | Gastos fijos | Configurables en la app, incluida su frecuencia |
 | Deudas | Recordatorio persistido en SQLite con descripción, importe y moneda |
+| Categorías | Opcionales; la app trae una lista inicial que el usuario puede editar o eliminar |
 | Ingresos | Registro manual desde la app |
 | Fecha del movimiento | Opcional; si se omite, el movimiento queda asociado a la quincena visible |
 | Asociación a quincena | Se guarda en `periodId`; el plan filtra por quincena, no por fecha |
@@ -65,6 +67,9 @@ La app no consulta tipos de cambio externos ni crea periodos futuros automática
 7. Los gastos fijos se configuran una vez en un panel lateral y se asignan manualmente a cada quincena arrastrándolos o con «Agregar a planificación actual». La frecuencia automática todavía no está implementada.
 8. La v1 se centra en ingresos manuales; no se asumen ingresos recurrentes hasta confirmarlos.
 9. Las deudas conservan importe y moneda originales; en USD o EUR capturan la tasa COP correspondiente al registrarlas y guardan el equivalente en COP con 2 decimales y redondeo `HALF_UP`.
+10. La categoría es opcional en movimientos y gastos fijos. Al asignar un gasto fijo, el movimiento hereda la categoría que la plantilla tiene en ese momento; cambiarla después no altera los movimientos ya creados.
+11. Eliminar una categoría en uso no borra registros ni cambia importes: quedan «Sin categoría». La app avisa antes de cuántos son.
+12. La lista inicial (Trabajo, Vivienda, Alimentación, Transporte, Entretenimiento y Otros) se crea una sola vez por base de datos; las categorías eliminadas no reaparecen.
 
 ## Arquitectura
 
@@ -79,6 +84,7 @@ Ado-Money/
 │       ├── period/                  # creación manual de quincenas
 │       ├── fixedexpense/            # gastos fijos y frecuencia
 │       ├── debt/                    # deudas para recordar
+│       ├── category/                # categorías y lista inicial
 │       └── persistence/             # configuración SQLite
 ├── frontend/                        # React + Vite + TypeScript
 │   └── src/
@@ -88,6 +94,7 @@ Ado-Money/
 │       ├── periods/
 │       ├── fixedExpenses/
 │       ├── debts/
+│       ├── categories/
 │       ├── navigation/
 │       └── ui/                      # popups, menús, iconos y campos compartidos
 ├── dev.sh                           # arranca backend y frontend
@@ -97,7 +104,7 @@ Ado-Money/
 └── AI_HANDOFF.md                    # plan detallado de implementación
 ```
 
-Las carpetas `movement`, `movements`, `period`, `periods`, `fixedexpense`, `fixedExpenses`, `debt`, `debts` y `navigation` ya están implementadas; la consulta de planes vive en `backend/src/main/java/ado/adomoney/plan`.
+Las carpetas `movement`, `movements`, `period`, `periods`, `fixedexpense`, `fixedExpenses`, `debt`, `debts`, `category`, `categories` y `navigation` ya están implementadas; la consulta de planes vive en `backend/src/main/java/ado/adomoney/plan`.
 
 ## Modelo de datos previsto
 
@@ -112,12 +119,19 @@ Movement
   exchangeRateCop  # requerido para USD o EUR
   amountCop
   periodId
+  categoryId       # opcional
 
 FixedExpense
   id
   description
   originalAmount
   currency: COP | USD | EUR
+  categoryId       # opcional
+
+Category
+  id
+  name             # único, sin distinguir mayúsculas
+  icon
 
 Debt
   id
@@ -133,7 +147,7 @@ Period
   endDate             # 14 días
 ```
 
-`Movement`, `FixedExpense`, `Debt` y `Period` ya están implementados. `Movement` guarda `periodId` y su `date` es opcional. La precisión y el redondeo de `amountCop` ya están definidos: 2 decimales con `HALF_UP`. Al asignar un gasto fijo en moneda extranjera se pide la tasa del momento; la plantilla no almacena tasa. La frecuencia automática de gastos fijos sigue pendiente.
+`Movement`, `FixedExpense`, `Category`, `Debt` y `Period` ya están implementados. `Movement` guarda `periodId` y su `date` es opcional. La precisión y el redondeo de `amountCop` ya están definidos: 2 decimales con `HALF_UP`. Al asignar un gasto fijo en moneda extranjera se pide la tasa del momento; la plantilla no almacena tasa. La frecuencia automática de gastos fijos sigue pendiente.
 
 ## API
 
@@ -157,6 +171,12 @@ Period
 - `POST /api/debts` — crea una deuda con descripción, importe y moneda; exige tasa COP si la moneda es USD o EUR.
 - `PUT /api/debts/{id}` — edita una deuda y recalcula su equivalente en COP.
 - `DELETE /api/debts/{id}` — elimina una deuda; responde `204`.
+- `GET /api/categories` → lista las categorías con el número de movimientos y gastos fijos que las usan.
+- `POST /api/categories` — crea una categoría con nombre e icono; responde `409` si el nombre ya existe.
+- `PUT /api/categories/{id}` — cambia el nombre o el icono.
+- `DELETE /api/categories/{id}` — elimina la categoría y deja sin categoría los registros que la usaban; responde `204`.
+
+`categoryId` es opcional al crear o editar movimientos y gastos fijos; responde `404` si la categoría no existe. Omitirlo en un `PUT` deja el registro sin categoría.
 
 ### Prevista
 
@@ -183,6 +203,12 @@ Variables opcionales:
 - `ADO_MONEY_PORT`: puerto del backend.
 - `ADO_MONEY_DB`: ruta del archivo SQLite.
 - `JAVA_HOME`: ruta del JDK.
+
+## Actualización de una base existente
+
+Antes de actualizar la app, crea un respaldo con `./backup.sh backup`. El esquema se actualiza solo al arrancar.
+
+La versión con categorías añade la tabla `categories` y una columna opcional `category_id` en `movements` y `fixed_expenses`. No reescribe los registros: conservan importe, moneda, tasa y equivalente en COP, y quedan «Sin categoría». La marca `PRAGMA user_version = 1` indica que la lista inicial ya se creó y viaja dentro del archivo y de sus respaldos.
 
 ## Respaldos y restauración
 
@@ -219,15 +245,15 @@ npm run build
 npm run lint
 ```
 
-Resultado verificado el 2026-11-27:
+Resultado verificado el 2026-12-30:
 
-- 50 tests de backend en verde, incluidos conversión, validación, creación, edición, eliminación, periodos, planes, movimientos sin fecha y deudas.
+- 73 tests de backend en verde, incluidos conversión, validación, creación, edición, eliminación, periodos, planes, movimientos sin fecha, deudas, categorías y migración desde la versión anterior.
 - Build del frontend correcto.
 - Lint correcto.
 - Arranque local con SQLite correcto.
-- `GET /api/health`, `/api/movements`, `/api/periods`, `/api/plan` y `/api/debts` responden correctamente.
+- `GET /api/health`, `/api/movements`, `/api/periods`, `/api/plan`, `/api/debts` y `/api/categories` responden correctamente.
 
-Los tests usan SQLite en memoria y no deben tocar la base de datos real del usuario.
+Los tests usan SQLite en memoria, o archivos temporales para las migraciones, y no deben tocar la base de datos real del usuario.
 
 ## Hoja de ruta
 
@@ -236,7 +262,8 @@ Los tests usan SQLite en memoria y no deben tocar la base de datos real del usua
 3. **Gastos fijos:** alta, edición, frecuencia y aplicación a planificaciones.
 4. **Frontend financiero — parcial:** menú horizontal de quincenas, vista quincenal en COP y popups para ingresos y gastos; faltan reportes y filtros adicionales.
 5. **Deudas — completado:** menú de secciones y pantalla de deudas persistidas en SQLite con equivalente en COP.
-6. **Robustecimiento:** precisión, redondeo, respaldos (disponibles en `backup.sh`), migraciones y criterios de finalización.
+6. **Categorías — completado:** lista inicial editable, categoría opcional en movimientos y gastos fijos, y pantalla de gestión.
+7. **Robustecimiento:** precisión, redondeo, respaldos (disponibles en `backup.sh`), migraciones y criterios de finalización.
 
 El detalle por hitos y criterios de aceptación está en [AI_HANDOFF.md](AI_HANDOFF.md).
 
