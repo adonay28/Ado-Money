@@ -5,7 +5,7 @@ import ado.adomoney.movement.MovementCurrency;
 import java.math.BigDecimal;
 
 public record DebtResponse(
-        Long id,
+        String id,
         String description,
         BigDecimal originalAmount,
         MovementCurrency currency,

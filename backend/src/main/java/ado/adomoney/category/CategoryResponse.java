@@ -1,7 +1,7 @@
 package ado.adomoney.category;
 
 public record CategoryResponse(
-        Long id,
+        String id,
         String name,
         CategoryIcon icon,
         long movementCount,

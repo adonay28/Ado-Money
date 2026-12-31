@@ -1,19 +1,13 @@
 package ado.adomoney.category;
 
+import ado.adomoney.persistence.SyncEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
-import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
 @Entity
 @Table(name = "categories")
-public class Category {
-
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+public class Category extends SyncEntity {
 
     @Column(name = "name", nullable = false, length = 40)
     private String name;
@@ -27,11 +21,12 @@ public class Category {
     }
 
     public Category(String name, CategoryIcon icon) {
-        update(name, icon);
+        this(null, name, icon);
     }
 
-    public Long getId() {
-        return id;
+    public Category(String id, String name, CategoryIcon icon) {
+        super(id);
+        update(name, icon);
     }
 
     public String getName() {

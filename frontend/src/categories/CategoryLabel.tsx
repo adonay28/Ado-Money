@@ -2,7 +2,7 @@ import type { CategoryResponse } from "../api";
 import { categoryIcons } from "./categoryIcons";
 
 interface CategoryLabelProps {
-  categoryId: number | null;
+  categoryId: string | null;
   /** `null` mientras la lista no se ha podido cargar. */
   categories: CategoryResponse[] | null;
 }

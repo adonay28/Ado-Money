@@ -25,11 +25,12 @@ public class PlanService {
         this.movementRepository = movementRepository;
     }
 
-    public PlanResponse getPlan(Long periodId) {
-        Period period = periodRepository.findById(periodId)
+    public PlanResponse getPlan(String periodId) {
+        Period period = periodRepository.findByIdAndDeletedAtIsNull(periodId)
                 .orElseThrow(() -> new PeriodNotFoundException(periodId));
 
-        List<Movement> movements = movementRepository.findByPeriodIdOrderByIdAsc(period.getId());
+        List<Movement> movements = movementRepository
+                .findByPeriodIdAndDeletedAtIsNullOrderByCreatedAtAsc(period.getId());
 
         BigDecimal income = sum(movements, MovementType.INCOME);
         BigDecimal expenses = sum(movements, MovementType.EXPENSE);

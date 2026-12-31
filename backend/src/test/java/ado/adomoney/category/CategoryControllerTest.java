@@ -42,7 +42,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @ActiveProfiles("test")
 class CategoryControllerTest {
 
-    private static final long UNKNOWN_ID = 999999L;
+    private static final String UNKNOWN_ID = "99999999-9999-9999-9999-999999999999";
 
     @Autowired
     private WebApplicationContext webApplicationContext;
@@ -186,7 +186,7 @@ class CategoryControllerTest {
         send(post("/api/movements"), movement(null))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.categoryId").value(nullValue()));
-        Long id = movementRepository.findAll().getFirst().getId();
+        String id = movementRepository.findAll().getFirst().getId();
 
         send(put("/api/movements/" + id), movement(category.getId()))
                 .andExpect(status().isOk())
@@ -220,7 +220,7 @@ class CategoryControllerTest {
         send(post("/api/fixed-expenses"), fixedExpense(null))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.categoryId").value(nullValue()));
-        Long id = fixedExpenseRepository.findAll().getFirst().getId();
+        String id = fixedExpenseRepository.findAll().getFirst().getId();
         send(put("/api/fixed-expenses/" + id), fixedExpense(category.getId()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.categoryId").value(category.getId()));
@@ -228,7 +228,7 @@ class CategoryControllerTest {
         send(post("/api/fixed-expenses/" + id + "/apply"), Map.of("periodId", period.getId()))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.categoryId").value(category.getId()));
-        mockMvc.perform(get("/api/plan").param("periodId", period.getId().toString()))
+        mockMvc.perform(get("/api/plan").param("periodId", period.getId()))
                 .andExpect(jsonPath("$.movements[0].categoryId").value(category.getId()));
     }
 
@@ -244,7 +244,7 @@ class CategoryControllerTest {
         return repository.saveAndFlush(new Category(name, icon));
     }
 
-    private Movement saveMovement(Long categoryId) {
+    private Movement saveMovement(String categoryId) {
         Movement movement = new Movement(
                 MovementType.EXPENSE, null, "Compra", new BigDecimal("12.345678"),
                 MovementCurrency.USD, new BigDecimal("4012.123456"), new BigDecimal("49532.38"), null);
@@ -267,7 +267,7 @@ class CategoryControllerTest {
         return payload;
     }
 
-    private Map<String, Object> fixedExpense(Long categoryId) {
+    private Map<String, Object> fixedExpense(String categoryId) {
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("description", "Arriendo");
         payload.put("originalAmount", "1500000");
@@ -276,7 +276,7 @@ class CategoryControllerTest {
         return payload;
     }
 
-    private Map<String, Object> movement(Long categoryId) {
+    private Map<String, Object> movement(String categoryId) {
         Map<String, Object> payload = fixedExpense(categoryId);
         payload.put("type", "EXPENSE");
         return payload;

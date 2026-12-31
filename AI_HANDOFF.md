@@ -30,8 +30,10 @@ El código vive fuera de la bóveda. La app no debe leer ni escribir notas de Ob
 | Inicio de periodo | Normalmente viernes |
 | Gastos fijos | Se configuran en la app, incluida su frecuencia |
 | Deudas | Confirmado el 2026-11-27: se guardan en SQLite desde una pantalla propia con descripción, importe y moneda; la tasa COP correspondiente se captura al registrar la deuda |
-| Categorías | Confirmado el 2026-12-30: la app trae una lista inicial que el usuario puede editar; son opcionales |
 | Ingresos | Registro manual desde la app |
+| Sincronización | Local-first y LAN-only, confirmada el 2026-12-23: SQLite del escritorio autoritativo, Flutter Android con SQLite/outbox, QR, mDNS y sin base en la nube |
+| IDs y conflictos | UUID en todas las entidades, soft deletes con `deleted_at`, `version`, LWW con `updated_at` y desempate por `last_op_id` |
+| Cliente Android v1 | Revisar réplicas locales y agregar gastos offline en COP/USD/EUR; sync al abrir y manual, sin sync en segundo plano |
 
 No consultar tasas de cambio externas. No crear periodos futuros automáticamente.
 
@@ -58,7 +60,7 @@ Valores temporales del scaffold que no son decisiones de negocio:
 - `AdoMoneyApplication`.
 - Configuración de SQLite y perfil de test con SQLite en memoria.
 - `GET /api/health`.
-- CORS para el frontend local, incluidos los puertos 5173 y 5174.
+- CORS para el frontend local en cualquier puerto de `localhost` o `127.0.0.1` (Vite elige otro puerto si 5173 está ocupado); los orígenes LAN no se permiten.
 - Test de contexto y endpoint de salud.
 - Entidad `Movement`, repositorio, DTOs, servicio de conversión y servicio de movimientos.
 - `POST/GET /api/movements`, `PUT /api/movements/{id}` y `DELETE /api/movements/{id}`.
@@ -71,10 +73,15 @@ Valores temporales del scaffold que no son decisiones de negocio:
 - Manejo de errores de validación con respuestas 400, quincena, gasto fijo o deuda inexistente con 404 y gasto fijo ya asignado con 409.
 - Entidad `Debt`, repositorio, DTOs y servicio de deudas; conserva importe y moneda originales, captura la tasa para USD o EUR y calcula `amountCop` con 2 decimales mediante `HALF_UP`.
 - `GET/POST /api/debts` y `PUT/DELETE /api/debts/{id}`.
-- Entidad `Category`, repositorio, DTOs y servicio; `GET/POST /api/categories` y `PUT/DELETE /api/categories/{id}`. El listado incluye cuántos movimientos y gastos fijos usan cada una.
-- `DefaultCategories` crea la lista inicial una sola vez por base de datos y lo marca con `PRAGMA user_version = 1`. Si se necesitan más pasos de este tipo, usa el siguiente número y no reutilices el 1.
-- `Movement.categoryId` y `FixedExpense.categoryId` son opcionales y no tienen clave foránea, igual que `periodId` y `fixedExpenseId`; `CategoryService.delete` los limpia en la misma transacción.
-- `Category.icon` se guarda como texto validado con `CategoryIcon`, sin `@Enumerated`, para que Hibernate no genere un `CHECK` que SQLite no permite ampliar.
+- Todas las entidades usan UUID y metadatos `created_at`, `updated_at`, `version`, `deleted_at`, `last_op_id`; las referencias también se migraron a UUID.
+- Migración pre-Hibernate de bases legacy con respaldo `.pre-sync-*.db`, preservación de referencias e importes, y `ddl-auto=validate` en ejecución normal.
+- `sync_change_log` monotónico, baseline de datos existentes, tombstones y pulls paginados.
+- `POST /api/sync/pairing-sessions`, `POST /api/sync/pair`, `POST /api/sync/push`, `GET /api/sync/changes`, `POST /api/sync/heartbeat`, `GET /api/sync/status` y `DELETE /api/sync/devices/{id}`.
+- Idempotencia persistente por `opId`, LWW, hashes SHA-256 de tokens por dispositivo y filtros que impiden acceso remoto a CRUD/administración fuera de `/api/sync`.
+- Anuncio `_ado-money._tcp.local.` mediante JmDNS, con fallback manual IP:puerto. Antes de iniciar JmDNS se comprueba la ruta de multidifusión por cada IPv4 LAN; si ninguna es alcanzable, el estado mDNS queda inactivo en lugar de anunciar un servicio inalcanzable.
+- Entidad `Category` sincronizada como `category`, con UUID, borrado lógico y changelog. `DefaultCategories` crea la lista inicial una sola vez y lo marca en `sync_settings` (`categories.seeded`). Los IDs de la lista inicial son deterministas.
+- `Movement.categoryId` y `FixedExpense.categoryId` son opcionales. `CategoryService.delete` los limpia y anota cada registro vivo en el changelog dentro de la misma transacción.
+- `Category.icon` se guarda como texto validado con `CategoryIcon`, sin `@Enumerated`.
 
 ### Frontend
 
@@ -100,12 +107,23 @@ Valores temporales del scaffold que no son decisiones de negocio:
 - Diálogo de tasa COP al asignar un gasto fijo en USD o EUR.
 - La pantalla initial se centra en la planificación; se retiraron las tarjetas informativas del pie.
 - Notificación breve de éxito al crear o editar movimientos, eliminar movimientos, crear quincenas y asignar gastos fijos.
-- Menú de secciones para alternar entre planificación y deudas.
-- Pantalla de deudas con alta, edición, eliminación, tasa condicional para moneda extranjera y total en COP.
-- Pantalla de categorías en `frontend/src/categories/` con alta, edición, eliminación y selector de icono. Antes de eliminar muestra cuántos registros quedarán «Sin categoría».
+- Menú de secciones para alternar entre planificación, deudas, categorías y sincronización.
+- Pantalla de categorías con alta, edición, eliminación y selector de icono. Antes de eliminar muestra cuántos registros quedarán «Sin categoría».
 - Selector de categoría en los popups de movimiento y gasto fijo, columna Categoría con icono en la tabla y categoría en las tarjetas de gastos fijos.
-- Un icono nuevo se añade en `CategoryIcon` (backend), `CategoryIconName` (`api.ts`) y `categoryIcons.tsx`.
-- La vista de tarjetas para móvil empieza en 860 px y el panel de gastos fijos baja debajo de la tabla en 1100 px, para que quepa la columna Categoría.
+- Pantalla de deudas con alta, edición, eliminación, tasa condicional para moneda extranjera y total en COP.
+- IDs UUID como strings en TypeScript, incluidos drag-and-drop y referencias de gastos fijos.
+- Sección «Sincronización» con QR, direcciones LAN, mDNS, dispositivos, última actividad/sincronización, outbox, cursor y revocación.
+- Indicador global Android conectado/desconectado/sin emparejar; «conectado» significa heartbeat o sync en los últimos 90 segundos.
+
+### Android Flutter
+
+- Proyecto `mobile/` con réplicas SQLite de periodos, movimientos, gastos fijos, deudas y categorías. La base local sube a la versión 2 para añadir `category_id` y la tabla `categories`.
+- `outbox_queue(op_id, entity, op_type, payload, client_ts, status, last_error)` y `sync_state`.
+- Alta de gasto y outbox en una sola transacción; UUID/opId estables, importes decimales como strings y cálculo offline con `Decimal`.
+- Sync al abrir y manual: push primero, ACK/retry idempotente, pull paginado y cursor transaccional, heartbeat cada 30 segundos en foreground.
+- Emparejamiento QR con `flutter_secure_storage`, descubrimiento mDNS best-effort IPv4 y fallback manual completo.
+- UI en español para planificación, gastos offline, réplicas de gastos fijos/deudas y estados pendiente/sincronizado/error.
+- 22 pruebas unitarias/widget, análisis estático limpio, integración real Dart ↔ Spring Boot y APK release `0.1.0` con icono propio compilada. Falta probar la interfaz en dispositivo/emulador.
 
 ## 6. Arquitectura objetivo
 
@@ -119,7 +137,8 @@ backend/src/main/java/ado/adomoney/
 ├── fixedexpense/   # gastos fijos repetibles
 ├── debt/           # deudas para recordar
 ├── category/       # categorías y lista inicial
-└── persistence/    # configuración SQLite
+├── sync/           # pairing, changelog, push/pull, heartbeat y mDNS
+└── persistence/    # metadatos comunes y configuración SQLite
 
 frontend/src/
 ├── api.ts
@@ -129,7 +148,15 @@ frontend/src/
 ├── fixedExpenses/
 ├── debts/
 ├── categories/
+├── sync/
 └── navigation/
+
+mobile/lib/
+├── data/       # SQLite local, outbox y credenciales seguras
+├── models/
+├── services/   # HTTP LAN, mDNS y motor de sync
+├── state/
+└── ui/
 ```
 
 Mantener controladores delgados. La lógica de conversión, fechas y asignación de gastos fijos debe vivir en servicios testeables.
@@ -150,19 +177,12 @@ Movement
   amountCop
   periodId
   fixedExpenseId         # opcional; enlaza el movimiento con su plantilla
-  categoryId             # opcional
 
 FixedExpense
   id
   description
   originalAmount
   currency: COP | USD | EUR
-  categoryId             # opcional
-
-Category
-  id
-  name
-  icon
 
 Debt
   id
@@ -196,9 +216,14 @@ Reglas importantes:
 - `POST /api/fixed-expenses/{id}/apply`
 - `GET/POST /api/debts`
 - `PUT/DELETE /api/debts/{id}`
-- `GET/POST /api/categories`
-- `PUT/DELETE /api/categories/{id}`
 - `GET /api/plan?periodId=...`
+- `POST /api/sync/pairing-sessions`
+- `POST /api/sync/pair`
+- `POST /api/sync/push`
+- `GET /api/sync/changes?deviceId=...&since=...&limit=...`
+- `POST /api/sync/heartbeat`
+- `GET /api/sync/status`
+- `DELETE /api/sync/devices/{id}`
 
 Validaciones mínimas:
 
@@ -212,7 +237,6 @@ Validaciones mínimas:
 - La asignación de un gasto fijo requiere una quincena existente y, para moneda extranjera, una tasa mayor que cero.
 - No asignar dos veces el mismo gasto fijo a la misma quincena.
 - Descripción no vacía en deudas, importe mayor que cero y tasa COP obligatoria para deudas en moneda extranjera.
-- Nombre de categoría no vacío, de hasta 40 caracteres y sin repetir (no distingue mayúsculas); icono de la lista. La categoría de un movimiento o gasto fijo debe existir.
 
 ## 9. Plan por hitos
 
@@ -277,7 +301,7 @@ Criterio de aceptación implementado: el usuario agrega gastos repetibles, los v
 ### Hito 5 — Robustecimiento
 
 1. Confirmar precisión y redondeo.
-2. Añadir respaldo de SQLite y estrategia de migraciones. Respaldo implementado en `backup.sh` (copia en caliente, verificación de integridad y restauración con copia de emergencia); las migraciones actuales se hacen al arrancar (`ddl-auto=update`, `SqliteSchemaMigration` y `DefaultCategories`); queda por decidir si hace falta una herramienta dedicada.
+2. Añadir respaldo de SQLite y estrategia de migraciones. Respaldo implementado en `backup.sh` (copia en caliente, verificación de integridad y restauración con copia de emergencia); la estrategia de migraciones sigue pendiente.
 3. Probar flujos completos.
 4. Documentar instalación y recuperación de datos.
 5. Confirmar criterio de finalización con el usuario.
@@ -293,16 +317,30 @@ Criterio de aceptación implementado: el usuario agrega gastos repetibles, los v
 
 Criterio de aceptación: el usuario cambia a la sección «Deudas», registra deudas en COP, USD o EUR, ve su equivalente en COP y puede editarlas o eliminarlas.
 
-### Hito 7 — Categorías — completado el 2026-12-30
+### Hito 7 — Local-first y sincronización LAN — completado el 2026-12-23
+
+- [x] Migrar IDs y referencias a UUID sin perder datos, añadiendo respaldo previo y validación del esquema.
+- [x] Añadir metadatos de sync, soft deletes y changelog transaccional con baseline para datos existentes.
+- [x] Implementar push idempotente por `opId`, LWW, pull paginado por `seq` y conversión COP autoritativa en el host.
+- [x] Emparejar por QR de un solo uso y tokens por dispositivo, almacenando solo hashes en el host.
+- [x] Anunciar el host por mDNS y ofrecer fallback manual IP:puerto.
+- [x] Mostrar QR, red y estado de Android en escritorio; heartbeat en foreground en lugar de WebSocket.
+- [x] Crear Flutter Android con SQLite local, outbox atómico, gastos offline, sync al abrir/manual y réplicas de las cuatro entidades.
+- [x] Verificar backend, frontend, Flutter, integración real Dart ↔ Spring Boot y compilación de APK release `0.1.0` con icono propio.
+
+Criterio de aceptación: un Android emparejado puede revisar su réplica y registrar un gasto sin conexión; al recuperar LAN, la misma operación se confirma una sola vez, el teléfono recibe el estado canónico y el escritorio muestra su actividad. La interfaz Android todavía requiere validación manual en dispositivo/emulador.
+
+### Hito 8 — Categorías — completado el 2026-12-31
 
 - [x] Lista inicial con icono: Trabajo, Vivienda, Alimentación, Transporte, Entretenimiento y Otros. Las que se eliminan no reaparecen al reiniciar.
 - [x] Pantalla para agregar, editar y eliminar categorías.
 - [x] Categoría opcional en movimientos y gastos fijos; el movimiento creado desde un gasto fijo hereda la suya.
 - [x] Columna Categoría con icono en la tabla, también en móvil.
 - [x] Eliminar una categoría en uso deja sus registros «Sin categoría», con aviso previo de cuántos son.
-- [x] Migración probada con bases de la versión anterior, sin perder registros ni cambiar importes, monedas o tasas.
+- [x] La categoría es una entidad sincronizada: UUID, metadatos, borrado lógico y changelog en la misma transacción.
+- [x] Migración explícita sobre una base anterior a la sincronización y sobre otra ya migrada, sin perder registros ni cambiar importes, monedas o tasas.
 
-Criterio de aceptación: el usuario clasifica sus movimientos y gastos fijos con categorías que puede cambiar, y sus datos anteriores se conservan intactos.
+Criterio de aceptación: el usuario clasifica sus movimientos y gastos fijos con categorías que puede cambiar, sus datos anteriores se conservan y un Android emparejado recibe las categorías sin duplicar la lista inicial.
 
 ## 10. Estrategia de pruebas
 
@@ -313,9 +351,10 @@ Backend:
 - Tests de creación manual de periodos, duplicados, selección inicial y plan por rango de fechas.
 - Tests de gastos fijos: alta, validación, edición, eliminación, asignación COP/USD/EUR, tasa obligatoria, duplicados por quincena y quincenas o gastos inexistentes.
 - Tests de deudas: alta, listado, validación, conversión COP/USD/EUR con redondeo, edición, eliminación e ids inexistentes.
-- Tests de categorías: alta, validación, nombres repetidos, edición, eliminación en uso sin alterar importes, herencia desde gastos fijos e ids inexistentes.
-- `CategoryMigrationTest` arranca la app sobre un archivo temporal con el esquema anterior, comprueba que los registros no cambian y que la lista inicial se crea una sola vez.
 - Test de contexto con SQLite en memoria.
+- Migración legacy con IDs/referencias preservadas, respaldo y ejecución idempotente.
+- Pairing de un solo uso, Bearer tokens, límites LAN, revocación y heartbeat.
+- Reintento duplicado sin nueva entidad ni changelog, LWW stale, tombstones y conversión decimal en payloads.
 - No usar la base de datos real del usuario en los tests.
 
 Frontend:
@@ -323,6 +362,13 @@ Frontend:
 - Build de TypeScript y Vite en cada cambio.
 - Probar manualmente los formularios y los errores de API.
 - Añadir pruebas de componentes cuando exista lógica financiera relevante.
+
+Android:
+
+- `flutter analyze` y `flutter test` después de cada cambio.
+- Probar atomicidad gasto/outbox, reintentos con el mismo `opId`, cursores, páginas, tombstones y decimales.
+- La prueba opt-in `host_integration_test.dart` debe usar un host con SQLite temporal, nunca la base personal.
+- Compilar APK y validar manualmente QR, mDNS/fallback y modo offline en dispositivo antes de cerrar el hito de experiencia móvil.
 
 Comandos:
 
@@ -333,6 +379,12 @@ mvn test
 cd ../frontend
 npm install
 npm run build
+npm run lint
+
+cd ../mobile
+flutter analyze
+flutter test
+flutter build apk --release
 ```
 
 ## 11. Guardrails
@@ -347,10 +399,8 @@ npm run build
 
 ## 12. Próxima acción recomendada
 
-Los hitos 1 y 2 quedaron completados y verificados el 2026-11-25. El 2026-11-27 se agregó la asignación manual de gastos fijos y, a continuación, el menú de secciones con la pantalla de deudas: 50 pruebas de backend en verde, `npm run build` y `npm run lint` correctos, y verificación real de `/api/health`, `/api/debts`, la conversión COP/USD/EUR de deudas y el rechazo de deudas en moneda extranjera sin tasa (400), usando una base SQLite temporal.
+El 2026-12-23 quedó implementada la arquitectura local-first LAN completa: 66 pruebas de backend, build/lint de frontend, 22 pruebas Flutter, integración real Dart ↔ Spring Boot y APK release `0.1.0` con icono propio en verde. Se verificó el arranque con SQLite real y `ddl-auto=validate`, el flujo HTTP idempotente y el estado conectado en escritorio. Las bases temporales de integración no contienen datos personales.
 
-También el 2026-11-27 se corrigió el error al guardar deudas en EUR sobre bases SQLite creadas antes del soporte de EUR: Hibernate no modifica los `CHECK` existentes, así que al arrancar se reconstruyen `movements`, `debts` y `fixed_expenses` para admitir EUR, conservando filas y secuencias. Quedaron 61 pruebas de backend en verde.
+El 2026-12-31 se añadieron las categorías sobre esa base: 79 pruebas de backend en verde, `npm run build` y `npm run lint` correctos, `flutter analyze` sin avisos, 23 pruebas Flutter en verde y la integración Dart ↔ Spring Boot contra un host temporal.
 
-El 2026-12-30 se añadieron las categorías (hito 7): 73 pruebas de backend en verde, `npm run build` y `npm run lint` correctos, y recorrido real en escritorio y móvil sobre una base creada por la versión anterior.
-
-Siguiente hito sugerido: definir con el usuario si los gastos fijos necesitan frecuencia y generación automática, además de desactivación lógica. Después, actualizar `Seguimiento_Finanzas_Personales.md` y `98_Logs_IA/log_actividad.md` en la bóveda desde fuera de la app.
+Siguiente acción recomendada: probar la APK y el QR en un Android real con el host de desarrollo, incluyendo alta offline, recuperación de LAN, pérdida de ACK y cambio de IP/mDNS. Después se puede retomar la decisión pendiente sobre frecuencia automática de gastos fijos. No actualizar Graphify salvo petición explícita del usuario.

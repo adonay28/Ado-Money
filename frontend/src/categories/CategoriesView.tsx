@@ -44,7 +44,7 @@ export default function CategoriesView({
   onNotify,
 }: CategoriesViewProps) {
   const [dialog, setDialog] = useState<{ category?: CategoryResponse } | null>(null);
-  const [pendingId, setPendingId] = useState<number | null>(null);
+  const [pendingId, setPendingId] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState("");
   const { data, error, reload } = categories;

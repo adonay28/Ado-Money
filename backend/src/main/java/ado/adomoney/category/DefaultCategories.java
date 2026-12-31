@@ -1,85 +1,125 @@
 package ado.adomoney.category;
 
+import ado.adomoney.fixedexpense.FixedExpenseRepository;
+import ado.adomoney.movement.MovementRepository;
+import ado.adomoney.sync.ChangeLogRepository;
+import ado.adomoney.sync.ChangeLogService;
+import ado.adomoney.sync.ChangeOperation;
+import ado.adomoney.sync.SyncEntityTypes;
+import ado.adomoney.sync.SyncSetting;
+import ado.adomoney.sync.SyncSettingRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
+import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
 
-import javax.sql.DataSource;
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
-import java.sql.SQLException;
-import java.sql.Statement;
+import java.nio.charset.StandardCharsets;
+import java.time.Instant;
 import java.util.List;
+import java.util.UUID;
 
 /**
- * Crea la lista inicial de categorías una sola vez por base de datos. La marca queda en
- * {@code PRAGMA user_version}, que viaja dentro del archivo y de sus respaldos: así no
- * reaparecen las categorías eliminadas, ni siquiera cuando se borran todas.
+ * Crea la lista inicial una sola vez. La marca vive en {@code sync_settings}, que viaja
+ * con la base y sus respaldos. Los identificadores son deterministas para que dos equipos
+ * que aún no se han sincronizado no dupliquen las mismas categorías.
  */
 @Component
+@Order(0)
 public class DefaultCategories implements ApplicationRunner {
 
     private static final Logger log = LoggerFactory.getLogger(DefaultCategories.class);
 
-    private static final int SEEDED_VERSION = 1;
+    static final String SEEDED_KEY = "categories.seeded";
+    static final String BACKFILL_KEY = "categories.changelog_backfill";
 
-    private static final List<Category> DEFAULTS = List.of(
-            new Category("Trabajo", CategoryIcon.WORK),
-            new Category("Vivienda", CategoryIcon.HOME),
-            new Category("Alimentación", CategoryIcon.FOOD),
-            new Category("Transporte", CategoryIcon.TRANSPORT),
-            new Category("Entretenimiento", CategoryIcon.ENTERTAINMENT),
-            new Category("Otros", CategoryIcon.OTHER));
+    private static final List<Seed> DEFAULTS = List.of(
+            new Seed("Trabajo", CategoryIcon.WORK),
+            new Seed("Vivienda", CategoryIcon.HOME),
+            new Seed("Alimentación", CategoryIcon.FOOD),
+            new Seed("Transporte", CategoryIcon.TRANSPORT),
+            new Seed("Entretenimiento", CategoryIcon.ENTERTAINMENT),
+            new Seed("Otros", CategoryIcon.OTHER));
 
-    private final DataSource dataSource;
+    private final CategoryRepository categoryRepository;
+    private final MovementRepository movementRepository;
+    private final FixedExpenseRepository fixedExpenseRepository;
+    private final SyncSettingRepository settingRepository;
+    private final ChangeLogRepository changeLogRepository;
+    private final ChangeLogService changeLogService;
 
-    public DefaultCategories(DataSource dataSource) {
-        this.dataSource = dataSource;
+    public DefaultCategories(
+            CategoryRepository categoryRepository,
+            MovementRepository movementRepository,
+            FixedExpenseRepository fixedExpenseRepository,
+            SyncSettingRepository settingRepository,
+            ChangeLogRepository changeLogRepository,
+            ChangeLogService changeLogService) {
+        this.categoryRepository = categoryRepository;
+        this.movementRepository = movementRepository;
+        this.fixedExpenseRepository = fixedExpenseRepository;
+        this.settingRepository = settingRepository;
+        this.changeLogRepository = changeLogRepository;
+        this.changeLogService = changeLogService;
     }
 
     @Override
-    public void run(ApplicationArguments args) throws SQLException {
-        try (Connection connection = dataSource.getConnection()) {
-            if (userVersion(connection) >= SEEDED_VERSION) {
-                return;
-            }
+    @Transactional
+    public void run(ApplicationArguments args) {
+        boolean changelogAlreadyUsed = changeLogRepository.count() > 0;
+        seedIfNeeded(changelogAlreadyUsed);
+        backfillSnapshotsIfNeeded(changelogAlreadyUsed);
+    }
 
-            boolean autoCommit = connection.getAutoCommit();
-            connection.setAutoCommit(false);
-            try {
-                insertDefaults(connection);
-                try (Statement statement = connection.createStatement()) {
-                    statement.execute("PRAGMA user_version = " + SEEDED_VERSION);
-                }
-                connection.commit();
-            } catch (SQLException exception) {
-                connection.rollback();
-                throw exception;
-            } finally {
-                connection.setAutoCommit(autoCommit);
-            }
+    private void seedIfNeeded(boolean changelogAlreadyUsed) {
+        if (settingRepository.existsById(SEEDED_KEY)) {
+            return;
         }
+
+        Instant seedTime = Instant.parse("2026-11-27T00:00:00Z");
+        int index = 0;
+        for (Seed seed : DEFAULTS) {
+            String id = deterministicId(seed.name());
+            if (!categoryRepository.existsById(id)) {
+                Category category = new Category(id, seed.name(), seed.icon());
+                // El constructor marca la hora actual; el orden de la lista sigue el de alta.
+                categoryRepository.saveAndFlush(category);
+                if (changelogAlreadyUsed) {
+                    changeLogService.recordLocal(SyncEntityTypes.CATEGORY, category, ChangeOperation.UPSERT);
+                }
+            }
+            index++;
+        }
+        settingRepository.saveAndFlush(new SyncSetting(SEEDED_KEY, seedTime.plusSeconds(index).toString()));
         log.info("Lista inicial de categorías creada");
     }
 
-    private int userVersion(Connection connection) throws SQLException {
-        try (Statement statement = connection.createStatement();
-             ResultSet resultSet = statement.executeQuery("PRAGMA user_version")) {
-            return resultSet.getInt(1);
+    /**
+     * En una base que ya sincronizaba, el baseline no vuelve a recorrer las filas.
+     * Hay que anotar categorías nuevas y los snapshots que ahora incluyen {@code categoryId}.
+     */
+    private void backfillSnapshotsIfNeeded(boolean changelogAlreadyUsed) {
+        if (!changelogAlreadyUsed || settingRepository.existsById(BACKFILL_KEY)) {
+            return;
         }
+        movementRepository.findAll().forEach(movement -> changeLogService.recordLocal(
+                SyncEntityTypes.MOVEMENT,
+                movement,
+                movement.isDeleted() ? ChangeOperation.DELETE : ChangeOperation.UPSERT));
+        fixedExpenseRepository.findAll().forEach(fixedExpense -> changeLogService.recordLocal(
+                SyncEntityTypes.FIXED_EXPENSE,
+                fixedExpense,
+                fixedExpense.isDeleted() ? ChangeOperation.DELETE : ChangeOperation.UPSERT));
+        settingRepository.saveAndFlush(new SyncSetting(BACKFILL_KEY, Instant.now().toString()));
+        log.info("Changelog actualizado con categorías y categoryId");
     }
 
-    private void insertDefaults(Connection connection) throws SQLException {
-        try (PreparedStatement statement = connection.prepareStatement(
-                "INSERT INTO categories (name, icon) VALUES (?, ?)")) {
-            for (Category category : DEFAULTS) {
-                statement.setString(1, category.getName());
-                statement.setString(2, category.getIcon().name());
-                statement.executeUpdate();
-            }
-        }
+    static String deterministicId(String name) {
+        return UUID.nameUUIDFromBytes(("ado-money.category:" + name).getBytes(StandardCharsets.UTF_8)).toString();
+    }
+
+    private record Seed(String name, CategoryIcon icon) {
     }
 }

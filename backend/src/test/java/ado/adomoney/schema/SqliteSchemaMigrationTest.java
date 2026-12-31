@@ -11,7 +11,10 @@ import java.sql.SQLException;
 import java.sql.Statement;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class SqliteSchemaMigrationTest {
 
@@ -19,83 +22,101 @@ class SqliteSchemaMigrationTest {
     Path tempDir;
 
     @Test
-    void expandsCurrencyCheckWithoutLosingRows() throws Exception {
+    void migratesLegacyRowsToUuidAndExpandsCurrencyCheck() throws Exception {
         SQLiteDataSource dataSource = dataSource(tempDir.resolve("legacy.db"));
         createLegacySchema(dataSource);
+        insertLegacyRows(dataSource);
 
         try (Connection connection = dataSource.getConnection();
              Statement statement = connection.createStatement()) {
-            statement.executeUpdate("INSERT INTO movements"
-                    + " (amount_cop, currency, description, original_amount, type)"
-                    + " VALUES (400000.00, 'USD', 'Movimiento viejo', 100, 'EXPENSE')");
-            statement.executeUpdate("INSERT INTO debts"
-                    + " (amount_cop, currency, description, original_amount)"
-                    + " VALUES (4000000.00, 'USD', 'Deuda vieja', 1000)");
-            statement.executeUpdate("INSERT INTO fixed_expenses"
-                    + " (currency, description, original_amount)"
-                    + " VALUES ('USD', 'Gasto fijo viejo', 10)");
-
-            assertThrows(SQLException.class, () -> statement.executeUpdate("INSERT INTO movements"
-                    + " (amount_cop, currency, description, original_amount, type)"
-                    + " VALUES (390000.00, 'EUR', 'Deuda Marisol', 400, 'EXPENSE')"));
+            assertThrows(SQLException.class, () -> statement.executeUpdate(
+                    "UPDATE movements SET currency = 'EUR' WHERE id = 7"));
         }
 
         new SqliteSchemaMigration(dataSource).migrate();
-        // Una segunda ejecución no debe tocar nada.
-        new SqliteSchemaMigration(dataSource).migrate();
-
+        String movementId;
         try (Connection connection = dataSource.getConnection();
              Statement statement = connection.createStatement()) {
-            statement.executeUpdate("INSERT INTO movements"
-                    + " (amount_cop, currency, description, original_amount, type)"
-                    + " VALUES (390000.00, 'EUR', 'Deuda Marisol', 400, 'EXPENSE')");
-            statement.executeUpdate("INSERT INTO debts"
-                    + " (amount_cop, currency, description, original_amount, exchange_rate_cop_per_usd)"
-                    + " VALUES (1560000.00, 'EUR', 'Deuda Marisol', 400, 3900)");
-            statement.executeUpdate("INSERT INTO fixed_expenses"
-                    + " (currency, description, original_amount)"
-                    + " VALUES ('EUR', 'Gasto fijo en euros', 20)");
+            statement.executeUpdate("UPDATE movements SET currency = 'EUR'");
+            statement.executeUpdate("UPDATE debts SET currency = 'EUR'");
+            statement.executeUpdate("UPDATE fixed_expenses SET currency = 'EUR'");
 
-            assertEquals(2, count(statement, "movements"));
-            assertEquals(2, count(statement, "debts"));
-            assertEquals(2, count(statement, "fixed_expenses"));
+            assertEquals(1, count(statement, "periods"));
+            assertEquals(1, count(statement, "movements"));
+            assertEquals(1, count(statement, "debts"));
+            assertEquals(1, count(statement, "fixed_expenses"));
 
-            try (ResultSet resultSet = statement.executeQuery(
-                    "SELECT currency FROM movements ORDER BY id")) {
-                resultSet.next();
-                assertEquals("USD", resultSet.getString(1));
-                resultSet.next();
-                assertEquals("EUR", resultSet.getString(1));
+            try (ResultSet resultSet = statement.executeQuery("""
+                    SELECT m.id, m.period_id, p.id, m.fixed_expense_id, f.id,
+                           m.created_at, m.updated_at, m.version, m.last_op_id, m.amount_cop
+                    FROM movements m
+                    JOIN periods p ON p.id = m.period_id
+                    JOIN fixed_expenses f ON f.id = m.fixed_expense_id
+                    """)) {
+                assertTrue(resultSet.next());
+                movementId = resultSet.getString(1);
+                assertEquals(36, movementId.length());
+                assertEquals(resultSet.getString(3), resultSet.getString(2));
+                assertEquals(resultSet.getString(5), resultSet.getString(4));
+                assertNotNull(resultSet.getString(6));
+                assertNotNull(resultSet.getString(7));
+                assertEquals(1L, resultSet.getLong(8));
+                assertNotNull(resultSet.getString(9));
+                assertEquals(0, resultSet.getBigDecimal(10)
+                        .compareTo(new java.math.BigDecimal("400000.00")));
+                assertFalse(resultSet.next());
             }
+        }
+
+        // La migración es idempotente y no vuelve a asignar IDs.
+        new SqliteSchemaMigration(dataSource).migrate();
+        try (Connection connection = dataSource.getConnection();
+             Statement statement = connection.createStatement();
+             ResultSet resultSet = statement.executeQuery("SELECT id FROM movements")) {
+            assertTrue(resultSet.next());
+            assertEquals(movementId, resultSet.getString(1));
         }
     }
 
     @Test
-    void preservesAutoincrementSequenceWhenTableWasEmptied() throws Exception {
-        SQLiteDataSource dataSource = dataSource(tempDir.resolve("sequence.db"));
-        createLegacySchema(dataSource);
+    void assignsTheSameUuidForTheSameLegacyDatabaseContents() throws Exception {
+        SQLiteDataSource first = dataSource(tempDir.resolve("first.db"));
+        SQLiteDataSource second = dataSource(tempDir.resolve("second.db"));
+        createLegacySchema(first);
+        createLegacySchema(second);
+        insertLegacyRows(first);
+        insertLegacyRows(second);
 
+        new SqliteSchemaMigration(first).migrate();
+        new SqliteSchemaMigration(second).migrate();
+
+        assertEquals(singleId(first, "movements"), singleId(second, "movements"));
+        assertEquals(singleId(first, "periods"), singleId(second, "periods"));
+        assertEquals(singleId(first, "fixed_expenses"), singleId(second, "fixed_expenses"));
+    }
+
+    private void insertLegacyRows(SQLiteDataSource dataSource) throws SQLException {
         try (Connection connection = dataSource.getConnection();
              Statement statement = connection.createStatement()) {
+            statement.executeUpdate("INSERT INTO periods (id, start_date, end_date) VALUES (1, '2026-11-27', '2026-12-10')");
+            statement.executeUpdate("INSERT INTO fixed_expenses"
+                    + " (id, currency, description, original_amount)"
+                    + " VALUES (1, 'USD', 'Gasto fijo viejo', 10)");
             statement.executeUpdate("INSERT INTO movements"
-                    + " (id, amount_cop, currency, description, original_amount, type)"
-                    + " VALUES (7, 1000.00, 'COP', 'Borrado', 1000, 'EXPENSE')");
-            statement.executeUpdate("DELETE FROM movements");
+                    + " (id, amount_cop, currency, description, original_amount, type, period_id, fixed_expense_id)"
+                    + " VALUES (7, 400000.00, 'USD', 'Movimiento viejo', 100, 'EXPENSE', 1, 1)");
+            statement.executeUpdate("INSERT INTO debts"
+                    + " (id, amount_cop, currency, description, original_amount)"
+                    + " VALUES (2, 4000000.00, 'USD', 'Deuda vieja', 1000)");
         }
+    }
 
-        new SqliteSchemaMigration(dataSource).migrate();
-
+    private String singleId(SQLiteDataSource dataSource, String table) throws SQLException {
         try (Connection connection = dataSource.getConnection();
-             Statement statement = connection.createStatement()) {
-            statement.executeUpdate("INSERT INTO movements"
-                    + " (amount_cop, currency, description, original_amount, type)"
-                    + " VALUES (390000.00, 'EUR', 'Nueva', 400, 'EXPENSE')");
-
-            try (ResultSet resultSet = statement.executeQuery(
-                    "SELECT id FROM movements WHERE description = 'Nueva'")) {
-                resultSet.next();
-                assertEquals(8L, resultSet.getLong(1));
-            }
+             Statement statement = connection.createStatement();
+             ResultSet resultSet = statement.executeQuery("SELECT id FROM " + table)) {
+            assertTrue(resultSet.next());
+            return resultSet.getString(1);
         }
     }
 
@@ -108,6 +129,13 @@ class SqliteSchemaMigrationTest {
     private void createLegacySchema(SQLiteDataSource dataSource) throws SQLException {
         try (Connection connection = dataSource.getConnection();
              Statement statement = connection.createStatement()) {
+            statement.execute("""
+                    CREATE TABLE periods (
+                        id integer primary key autoincrement,
+                        start_date date not null,
+                        end_date date not null
+                    )
+                    """);
             statement.execute("""
                     CREATE TABLE movements (
                         id integer primary key autoincrement,

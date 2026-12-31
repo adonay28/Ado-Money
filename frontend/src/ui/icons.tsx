@@ -61,6 +61,15 @@ export const CardIcon = createIcon(
 export const CoinsIcon = createIcon(
   <path d="M9 4a5 5 0 1 0 0 10A5 5 0 0 0 9 4ZM16.5 9.3A5.5 5.5 0 1 1 9.6 17" />,
 );
+export const SyncIcon = createIcon(
+  <path d="M20 11a8 8 0 0 0-14.3-4L4 9M4 4v5h5M4 13a8 8 0 0 0 14.3 4L20 15M20 20v-5h-5" />,
+);
+export const PhoneIcon = createIcon(
+  <path d="M8 3h8a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1ZM11 18h2" />,
+);
+export const UnlinkIcon = createIcon(
+  <path d="M10 7H7a5 5 0 0 0 0 10h3M14 7h3a5 5 0 0 1 3.5 8.5M14 17h1M4 4l16 16" />,
+);
 
 export const TagIcon = createIcon(
   <path d="M4 5.5A1.5 1.5 0 0 1 5.5 4h6.2l8.4 8.4a1.5 1.5 0 0 1 0 2.1l-5.6 5.6a1.5 1.5 0 0 1-2.1 0L4 11.7ZM8.5 8.5h.01" />,
@@ -86,9 +95,6 @@ export const BookIcon = createIcon(
 );
 export const BagIcon = createIcon(<path d="M5.5 8h13l1 12h-15ZM9 11V7a3 3 0 0 1 6 0v4" />);
 export const BoltIcon = createIcon(<path d="M13 3 5 13.5h6L10 21l8.5-11h-6Z" />);
-export const PhoneIcon = createIcon(
-  <path d="M8 3h8a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1ZM11 17.5h2" />,
-);
 export const PlaneIcon = createIcon(
   <path d="M10 14.5 3 13l1.5-2 6 .5L16 5.5a2 2 0 0 1 3 3l-6 5.5.5 6-2 1.5Z" />,
 );

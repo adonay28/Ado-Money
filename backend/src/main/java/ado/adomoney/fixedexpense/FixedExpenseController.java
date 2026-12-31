@@ -38,20 +38,20 @@ public class FixedExpenseController {
 
     @PutMapping("/{id}")
     public FixedExpenseResponse update(
-            @PathVariable Long id,
+            @PathVariable String id,
             @Valid @RequestBody CreateFixedExpenseRequest request) {
         return service.update(id, request);
     }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> delete(@PathVariable Long id) {
+    public ResponseEntity<Void> delete(@PathVariable String id) {
         service.delete(id);
         return ResponseEntity.noContent().build();
     }
 
     @PostMapping("/{id}/apply")
     public ResponseEntity<MovementResponse> apply(
-            @PathVariable Long id,
+            @PathVariable String id,
             @Valid @RequestBody ApplyFixedExpenseRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(service.apply(id, request));
     }

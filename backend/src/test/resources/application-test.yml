@@ -1,3 +1,9 @@
+ado:
+  money:
+    sync:
+      mdns:
+        enabled: false
+
 spring:
   datasource:
     url: "jdbc:sqlite::memory:"

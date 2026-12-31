@@ -1,5 +1,8 @@
 package ado.adomoney.period;
 
+import ado.adomoney.sync.ChangeLogService;
+import ado.adomoney.sync.ChangeOperation;
+import ado.adomoney.sync.SyncEntityTypes;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -13,32 +16,36 @@ import java.util.Optional;
 @Transactional(readOnly = true)
 public class PeriodService {
 
-    static final int PERIOD_DAYS = 14;
+    public static final int PERIOD_DAYS = 14;
 
     private final PeriodRepository repository;
+    private final ChangeLogService changeLogService;
 
-    public PeriodService(PeriodRepository repository) {
+    public PeriodService(PeriodRepository repository, ChangeLogService changeLogService) {
         this.repository = repository;
+        this.changeLogService = changeLogService;
     }
 
     @Transactional
     public PeriodResponse create(CreatePeriodRequest request) {
-        if (repository.existsByStartDate(request.startDate())) {
+        if (repository.existsByStartDateAndDeletedAtIsNull(request.startDate())) {
             throw new IllegalArgumentException("Ya existe una quincena que empieza el " + request.startDate());
         }
 
         LocalDate endDate = request.startDate().plusDays(PERIOD_DAYS - 1L);
-        return toResponse(repository.saveAndFlush(new Period(request.startDate(), endDate)));
+        Period saved = repository.saveAndFlush(new Period(request.startDate(), endDate));
+        changeLogService.recordLocal(SyncEntityTypes.PERIOD, saved, ChangeOperation.UPSERT);
+        return toResponse(saved);
     }
 
     public List<PeriodResponse> list() {
-        return repository.findAllByOrderByStartDateAsc().stream()
+        return repository.findAllByDeletedAtIsNullOrderByStartDateAsc().stream()
                 .map(this::toResponse)
                 .toList();
     }
 
     public PeriodResponse initial(LocalDate today) {
-        List<Period> periods = repository.findAllByOrderByStartDateAsc();
+        List<Period> periods = repository.findAllByDeletedAtIsNullOrderByStartDateAsc();
         if (periods.isEmpty()) {
             return null;
         }

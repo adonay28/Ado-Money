@@ -2,7 +2,7 @@ package ado.adomoney.category;
 
 public class CategoryNotFoundException extends RuntimeException {
 
-    public CategoryNotFoundException(Long id) {
+    public CategoryNotFoundException(String id) {
         super("No existe la categoría con id " + id);
     }
 }

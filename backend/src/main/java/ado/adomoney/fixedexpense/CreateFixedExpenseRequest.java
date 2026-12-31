@@ -18,5 +18,5 @@ public record CreateFixedExpenseRequest(
         @NotNull(message = "La moneda es obligatoria")
         MovementCurrency currency,
 
-        Long categoryId) {
+        String categoryId) {
 }

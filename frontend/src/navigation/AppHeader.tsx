@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState } from "react";
-import { CalendarIcon, CardIcon, CloseIcon, Logo, MenuIcon, TagIcon } from "../ui/icons";
+import SyncIndicator from "../sync/SyncIndicator";
+import type { SyncState } from "../sync/useSyncStatus";
+import { CalendarIcon, CardIcon, CloseIcon, Logo, MenuIcon, SyncIcon, TagIcon } from "../ui/icons";
 
-export type Screen = "planificacion" | "deudas" | "categorias";
+export type Screen = "planificacion" | "deudas" | "categorias" | "sincronizacion";
 export type BackendStatus = "pending" | "ok" | "error";
 
 interface AppHeaderProps {
   active: Screen;
   status: BackendStatus;
+  sync: SyncState;
   onSelect: (screen: Screen) => void;
 }
 
@@ -14,6 +17,7 @@ const screens = [
   { id: "planificacion", label: "Planificación", icon: <CalendarIcon /> },
   { id: "deudas", label: "Deudas", icon: <CardIcon /> },
   { id: "categorias", label: "Categorías", icon: <TagIcon /> },
+  { id: "sincronizacion", label: "Sincronización", icon: <SyncIcon /> },
 ] as const;
 
 const statusLabels: Record<BackendStatus, string> = {
@@ -22,7 +26,7 @@ const statusLabels: Record<BackendStatus, string> = {
   error: "Sin conexión",
 };
 
-export default function AppHeader({ active, status, onSelect }: AppHeaderProps) {
+export default function AppHeader({ active, status, sync, onSelect }: AppHeaderProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const headerRef = useRef<HTMLElement>(null);
   const toggleRef = useRef<HTMLButtonElement>(null);
@@ -90,6 +94,8 @@ export default function AppHeader({ active, status, onSelect }: AppHeaderProps) 
           </button>
         ))}
       </nav>
+
+      <SyncIndicator sync={sync} />
 
       <p className={`backend-status ${status}`} role="status" title="Estado del backend">
         <span className="status-dot" aria-hidden="true" />

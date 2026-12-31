@@ -2,7 +2,7 @@ package ado.adomoney.fixedexpense;
 
 public class FixedExpenseNotFoundException extends RuntimeException {
 
-    public FixedExpenseNotFoundException(Long id) {
+    public FixedExpenseNotFoundException(String id) {
         super("Gasto fijo no encontrado: " + id);
     }
 }

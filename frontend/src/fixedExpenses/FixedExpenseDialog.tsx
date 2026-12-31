@@ -45,7 +45,7 @@ export default function FixedExpenseDialog({
       description: description.trim(),
       originalAmount: parseAmountInput(money.amount),
       currency: money.currency,
-      categoryId: categoryId ? Number(categoryId) : undefined,
+      categoryId: categories.data ? categoryId || undefined : fixedExpense?.categoryId ?? undefined,
     };
 
     const save = fixedExpense

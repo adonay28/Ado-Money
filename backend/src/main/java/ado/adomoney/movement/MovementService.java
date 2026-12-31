@@ -4,7 +4,9 @@ import ado.adomoney.category.CategoryNotFoundException;
 import ado.adomoney.category.CategoryRepository;
 import ado.adomoney.period.PeriodRepository;
 import ado.adomoney.plan.PeriodNotFoundException;
-import org.springframework.data.domain.Sort;
+import ado.adomoney.sync.ChangeLogService;
+import ado.adomoney.sync.ChangeOperation;
+import ado.adomoney.sync.SyncEntityTypes;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -18,16 +20,19 @@ public class MovementService {
     private final PeriodRepository periodRepository;
     private final CategoryRepository categoryRepository;
     private final MovementConversionService conversionService;
+    private final ChangeLogService changeLogService;
 
     public MovementService(
             MovementRepository repository,
             PeriodRepository periodRepository,
             CategoryRepository categoryRepository,
-            MovementConversionService conversionService) {
+            MovementConversionService conversionService,
+            ChangeLogService changeLogService) {
         this.repository = repository;
         this.periodRepository = periodRepository;
         this.categoryRepository = categoryRepository;
         this.conversionService = conversionService;
+        this.changeLogService = changeLogService;
     }
 
     @Transactional
@@ -47,12 +52,14 @@ public class MovementService {
                 request.periodId());
         movement.assignCategory(request.categoryId());
 
-        return MovementResponse.from(repository.saveAndFlush(movement));
+        Movement saved = repository.saveAndFlush(movement);
+        changeLogService.recordLocal(SyncEntityTypes.MOVEMENT, saved, ChangeOperation.UPSERT);
+        return MovementResponse.from(saved);
     }
 
     @Transactional
-    public MovementResponse update(Long id, CreateMovementRequest request) {
-        Movement movement = repository.findById(id)
+    public MovementResponse update(String id, CreateMovementRequest request) {
+        Movement movement = repository.findByIdAndDeletedAtIsNull(id)
                 .orElseThrow(() -> new MovementNotFoundException(id));
         validatePeriod(request.periodId());
         validateCategory(request.categoryId());
@@ -67,33 +74,37 @@ public class MovementService {
                 convert(request),
                 request.periodId());
         movement.assignCategory(request.categoryId());
+        movement.markUpdated();
 
-        return MovementResponse.from(repository.saveAndFlush(movement));
+        Movement saved = repository.saveAndFlush(movement);
+        changeLogService.recordLocal(SyncEntityTypes.MOVEMENT, saved, ChangeOperation.UPSERT);
+        return MovementResponse.from(saved);
     }
 
     @Transactional
-    public void delete(Long id) {
-        if (!repository.existsById(id)) {
-            throw new MovementNotFoundException(id);
-        }
-        repository.deleteById(id);
+    public void delete(String id) {
+        Movement movement = repository.findByIdAndDeletedAtIsNull(id)
+                .orElseThrow(() -> new MovementNotFoundException(id));
+        movement.markDeleted();
+        Movement saved = repository.saveAndFlush(movement);
+        changeLogService.recordLocal(SyncEntityTypes.MOVEMENT, saved, ChangeOperation.DELETE);
     }
 
     @Transactional(readOnly = true)
     public List<MovementResponse> list() {
-        return repository.findAll(Sort.by(Sort.Direction.ASC, "id")).stream()
+        return repository.findByDeletedAtIsNullOrderByCreatedAtAsc().stream()
                 .map(MovementResponse::from)
                 .toList();
     }
 
-    private void validatePeriod(Long periodId) {
-        if (periodId != null && !periodRepository.existsById(periodId)) {
+    private void validatePeriod(String periodId) {
+        if (periodId != null && !periodRepository.existsByIdAndDeletedAtIsNull(periodId)) {
             throw new PeriodNotFoundException(periodId);
         }
     }
 
-    private void validateCategory(Long categoryId) {
-        if (categoryId != null && !categoryRepository.existsById(categoryId)) {
+    private void validateCategory(String categoryId) {
+        if (categoryId != null && !categoryRepository.existsByIdAndDeletedAtIsNull(categoryId)) {
             throw new CategoryNotFoundException(categoryId);
         }
     }

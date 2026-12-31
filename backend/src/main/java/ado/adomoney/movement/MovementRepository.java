@@ -2,25 +2,27 @@ package ado.adomoney.movement;
 
 import ado.adomoney.category.CategoryUsage;
 import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 
 import java.util.List;
+import java.util.Optional;
 
-public interface MovementRepository extends JpaRepository<Movement, Long> {
+public interface MovementRepository extends JpaRepository<Movement, String> {
 
-    List<Movement> findByPeriodIdOrderByIdAsc(Long periodId);
+    Optional<Movement> findByIdAndDeletedAtIsNull(String id);
 
-    boolean existsByFixedExpenseIdAndPeriodId(Long fixedExpenseId, Long periodId);
+    List<Movement> findByDeletedAtIsNullOrderByCreatedAtAsc();
+
+    List<Movement> findByPeriodIdAndDeletedAtIsNullOrderByCreatedAtAsc(String periodId);
+
+    boolean existsByFixedExpenseIdAndPeriodIdAndDeletedAtIsNull(String fixedExpenseId, String periodId);
+
+    List<Movement> findByCategoryId(String categoryId);
 
     @Query("""
             select record.categoryId as categoryId, count(record) as usages
             from Movement record
-            where record.categoryId is not null
+            where record.categoryId is not null and record.deletedAt is null
             group by record.categoryId""")
     List<CategoryUsage> countByCategory();
-
-    @Modifying(flushAutomatically = true, clearAutomatically = true)
-    @Query("update Movement record set record.categoryId = null where record.categoryId = :categoryId")
-    void clearCategory(Long categoryId);
 }

@@ -127,9 +127,13 @@ Implementado:
 - Menú de secciones para alternar entre planificación y deudas.
 - Deudas persistidas en SQLite: `GET/POST /api/debts` y `PUT/DELETE /api/debts/{id}`, con alta, edición, eliminación y total en COP en el frontend.
 - Tasa COP por USD capturada al registrar una deuda en USD; equivalente en COP con 2 decimales y `HALF_UP`.
+- UUID y metadatos de sincronización, borrado lógico y migración pre-Hibernate con respaldo para bases legacy.
+- Changelog monotónico, emparejamiento QR, tokens por dispositivo, push idempotente, pull incremental, LWW, heartbeat y mDNS con fallback IP:puerto.
+- Sección «Sincronización» en React con estado de dispositivos Android.
+- Cliente Flutter en `mobile/` con SQLite local, outbox atómico, gastos offline, sync al abrir/manual y réplicas de periodos, movimientos, gastos fijos, deudas y categorías.
 - Categorías con icono: `GET/POST /api/categories` y `PUT/DELETE /api/categories/{id}`, pantalla de gestión, categoría opcional en movimientos y gastos fijos (el movimiento hereda la de su gasto fijo) y columna en la tabla.
-- Lista inicial de categorías creada una sola vez por base de datos, marcada con `PRAGMA user_version`.
-- Tests de contexto, salud, conversión, validación, movimientos, periodos, planes, gastos fijos, deudas, categorías y migración desde la versión anterior.
+- Lista inicial de categorías creada una sola vez, marcada en `sync_settings`, con UUID deterministas. La migración añade `categories` y `category_id` sin depender de `ddl-auto` ni de `PRAGMA user_version`.
+- Tests de contexto, salud, conversión, validación, movimientos, periodos, planes, gastos fijos, deudas, categorías, migración y sincronización.
 
 No implementado todavía:
 
@@ -137,7 +141,7 @@ No implementado todavía:
 - Desactivación lógica (activo/inactivo) de gastos fijos.
 - Vistas financieras completas con reportes y filtros adicionales.
 
-El siguiente hito es definir con el usuario si la frecuencia automática de gastos fijos es necesaria, siguiendo `AI_HANDOFF.md`.
+El siguiente hito es validar la APK en un dispositivo Android real (QR, offline, reconexión y mDNS) y después decidir con el usuario si la frecuencia automática de gastos fijos es necesaria, siguiendo `AI_HANDOFF.md`.
 
 ## 5. Estructura y estilo
 
@@ -188,6 +192,7 @@ Reglas:
 9. **Al terminar la tarea, deja la app ejecutándose localmente** para que puedas probar el resultado y pedir cambios sin tener que arrancarla tú. Arranca `./dev.sh` en segundo plano (por ejemplo `nohup ./dev.sh > dev-run.log 2>&1 &`, o una shell en background) y no lo detengas al finalizar. Si `8080` o `5173` están ocupados, **elige otros puertos libres** sin detener los procesos existentes: usa `ADO_MONEY_PORT` para el backend, arranca Vite con `npm run dev -- --port <puerto libre> --strictPort` y apunta el proxy de `/api` en `frontend/vite.config.ts` a ese mismo puerto del backend. Verifica `curl -fsS http://localhost:<puerto backend>/api/health` y reporta las URLs reales del frontend y del backend.
 10. **No hagas merge a `main` ni cierres el worktree sin petición explícita.** Tú decides si el feature se integra después de probar la versión local; hasta entonces conserva la rama, los cambios y los procesos en ejecución.
 11. **Después de hacer merge a `main`, detén la app de pruebas.** Termina los procesos de backend y frontend que arrancaste para esta tarea y libera sus puertos; no dejes servidores de prueba corriendo tras el merge.
+12. **La frase «merge done» es una petición explícita.** Cuando el usuario escriba «merge done», significa que terminó de probar y quiere que (a) integres la rama en `main` y (b) detengas las apps de prueba y liberes sus puertos. Ejecuta ambas cosas sin pedir confirmación adicional y reporta el commit de merge y los puertos liberados.
 
 ## 8. Decisiones pendientes
 

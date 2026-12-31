@@ -39,7 +39,7 @@ interface MovementListProps {
   movements: MovementResponse[];
   categories: CategoryResponse[] | null;
   /** Movimiento recién creado: la lista salta a su página y lo resalta. */
-  recentId: number | null;
+  recentId: string | null;
   onEdit: (movement: MovementResponse) => void;
   onMove?: (movement: MovementResponse) => void;
   onDelete: (movement: MovementResponse) => void;
@@ -56,7 +56,7 @@ export default function MovementList({
 }: MovementListProps) {
   const [filter, setFilter] = useState<Filter>("ALL");
   const [requestedPage, setPage] = useState(0);
-  const [shownRecentId, setShownRecentId] = useState<number | null>(null);
+  const [shownRecentId, setShownRecentId] = useState<string | null>(null);
 
   const recentIndex = movements.findIndex((movement) => movement.id === recentId);
   if (recentIndex >= 0 && recentId !== shownRecentId) {
