@@ -22,7 +22,9 @@ Scaffold inicial creado y verificado el 2026-11-25, ampliado el mismo día con e
 - Tasa COP por la moneda extranjera capturada al asignar un gasto fijo en USD o EUR; no se guarda en la plantilla.
 - Protección contra asignar dos veces el mismo gasto fijo en una quincena.
 - Notificación breve de éxito al crear, editar o eliminar movimientos, crear quincenas y asignar gastos fijos.
-- Menú de secciones para alternar entre la planificación y las deudas.
+- Tema oscuro verde y naranja, adaptado a escritorio y móvil, con menú de secciones para alternar entre la planificación y las deudas.
+- Variación de ingresos, gastos y saldo frente a la quincena anterior, calculada con los movimientos ya registrados.
+- Filtro por tipo y paginación en la tabla de movimientos.
 - Pantalla de deudas para recordar: alta, edición, eliminación y total en COP.
 
 La frecuencia automática de gastos fijos y la vista financiera completa con filtros y reportes todavía no están implementadas.
@@ -86,7 +88,8 @@ Ado-Money/
 │       ├── periods/
 │       ├── fixedExpenses/
 │       ├── debts/
-│       └── navigation/
+│       ├── navigation/
+│       └── ui/                      # popups, menús, iconos y campos compartidos
 ├── dev.sh                           # arranca backend y frontend
 ├── backup.sh                        # respalda y restaura la base de datos SQLite
 ├── README.md

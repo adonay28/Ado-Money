@@ -88,8 +88,13 @@ interface ApiErrorBody {
   details?: string[];
 }
 
+const UNREACHABLE = "No hay conexión con el backend. Comprueba que está en marcha.";
+
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
-  const response = await fetch(path, options);
+  const response = await fetch(path, options).catch((cause: unknown) => {
+    if (cause instanceof DOMException && cause.name === "AbortError") throw cause;
+    throw new Error(UNREACHABLE);
+  });
 
   if (!response.ok) {
     let message = `La API respondió ${response.status}`;
@@ -99,7 +104,8 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
       if (body.message) message = body.message;
       if (body.details?.length) message += `: ${body.details.join("; ")}`;
     } catch {
-      // La API no devolvió un cuerpo JSON interpretable.
+      // El backend siempre responde JSON; un 5xx sin él viene del proxy, que no pudo contactarlo.
+      if (response.status >= 500) message = UNREACHABLE;
     }
 
     throw new Error(message);
@@ -152,12 +158,8 @@ export function fetchPeriods(signal?: AbortSignal): Promise<PeriodResponse[]> {
 }
 
 export async function fetchInitialPeriod(signal?: AbortSignal): Promise<PeriodResponse | null> {
-  const response = await fetch("/api/periods/initial", { signal });
-
-  if (response.status === 204) return null;
-  if (!response.ok) throw new Error(`La API respondió ${response.status}`);
-
-  return (await response.json()) as PeriodResponse;
+  const period = await request<PeriodResponse | undefined>("/api/periods/initial", { signal });
+  return period ?? null;
 }
 
 export function createPeriod(

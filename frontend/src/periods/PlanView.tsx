@@ -8,38 +8,48 @@ import {
   type PeriodResponse,
   type PlanResponse,
 } from "../api";
+import ConfirmDialog from "../ConfirmDialog";
 import ApplyFixedExpenseDialog from "../fixedExpenses/ApplyFixedExpenseDialog";
 import FixedExpensesPanel from "../fixedExpenses/FixedExpensesPanel";
-import ConfirmDialog from "../ConfirmDialog";
+import { parseAmountInput } from "../format";
 import MovementDialog from "../movements/MovementDialog";
 import MovementList from "../movements/MovementList";
-import { formatCop, parseAmountInput } from "../format";
-import { formatPeriodRange, formatPeriodYear } from "./periodFormat";
+import { CalendarIcon, PlusIcon } from "../ui/icons";
+import { EmptyState, ErrorState, Skeleton } from "../ui/StateMessage";
+import type { Resource } from "../useResource";
+import { balanceTrend, previousTotals, type PeriodTotals } from "./history";
+import { formatPeriodRangeWithYear } from "./periodFormat";
+import SummaryCards from "./SummaryCards";
 
 interface PlanViewProps {
   periods: PeriodResponse[];
+  selectedPeriodId: number | null;
   plan: PlanResponse | null;
   loading: boolean;
   error: string;
-  fixedExpenses: FixedExpenseResponse[];
-  onFixedExpensesChanged: () => void;
-  onMovementCreated: () => void;
+  totals: Map<number, PeriodTotals> | null;
+  fixedExpenses: Resource<FixedExpenseResponse[]>;
+  onPlanChanged: () => Promise<void>;
+  onRetry: () => void;
   onNotify: (message: string) => void;
 }
 
 interface DialogState {
   type: MovementType;
   movement?: MovementResponse;
+  focusPeriod?: boolean;
 }
 
 export default function PlanView({
   periods,
+  selectedPeriodId,
   plan,
   loading,
   error,
+  totals,
   fixedExpenses,
-  onFixedExpensesChanged,
-  onMovementCreated,
+  onPlanChanged,
+  onRetry,
   onNotify,
 }: PlanViewProps) {
   const [dialog, setDialog] = useState<DialogState | null>(null);
@@ -51,66 +61,63 @@ export default function PlanView({
   const [applyDialog, setApplyDialog] = useState<FixedExpenseResponse | null>(null);
   const [applyError, setApplyError] = useState("");
   const [applying, setApplying] = useState(false);
+  const [recentId, setRecentId] = useState<number | null>(null);
+
+  // Al cambiar de quincena se conserva la anterior en pantalla, inactiva, hasta tener la nueva.
+  const stale = plan !== null && plan.periodId !== selectedPeriodId;
 
   const appliedIds = new Set(
-    (plan?.movements ?? [])
+    (plan && !stale ? plan.movements : [])
       .filter((movement) => movement.fixedExpenseId !== null)
       .map((movement) => movement.fixedExpenseId as number),
   );
 
-  function handleDelete(movement: MovementResponse): void {
-    setDeleteError("");
-    setPendingDelete(movement);
-  }
-
-  function confirmDelete(): void {
+  async function confirmDelete(): Promise<void> {
     if (!pendingDelete) return;
 
     setDeletingMovement(true);
     setDeleteError("");
-    deleteMovement(pendingDelete.id)
-      .then(() => {
-        setPendingDelete(null);
-        onMovementCreated();
-        onNotify("Movimiento eliminado correctamente");
-      })
-      .catch((cause: unknown) => {
-        setDeleteError(cause instanceof Error ? cause.message : "No se pudo eliminar el movimiento");
-      })
-      .finally(() => setDeletingMovement(false));
+    try {
+      await deleteMovement(pendingDelete.id);
+      await onPlanChanged();
+      setPendingDelete(null);
+      onNotify("Movimiento eliminado correctamente");
+    } catch (cause: unknown) {
+      setDeleteError(cause instanceof Error ? cause.message : "No se pudo eliminar el movimiento");
+    } finally {
+      setDeletingMovement(false);
+    }
   }
 
-  function submitApply(
+  async function submitApply(
     fixedExpense: FixedExpenseResponse,
     rate: string | undefined,
-    reportToDialog: boolean,
-  ): void {
-    if (!plan) return;
+  ): Promise<void> {
+    if (!plan || applying) return;
 
     setApplying(true);
     setApplyError("");
     setActionError("");
-
-    applyFixedExpense(fixedExpense.id, {
-      periodId: plan.periodId,
-      ...(rate ? { exchangeRateCop: parseAmountInput(rate) } : {}),
-    })
-      .then(() => {
-        setApplyDialog(null);
-        onMovementCreated();
-        onNotify(`«${fixedExpense.description}» asignado a la quincena`);
-      })
-      .catch((cause: unknown) => {
-        const message =
-          cause instanceof Error ? cause.message : "No se pudo asignar el gasto fijo";
-        if (reportToDialog) setApplyError(message);
-        else setActionError(message);
-      })
-      .finally(() => setApplying(false));
+    try {
+      const movement = await applyFixedExpense(fixedExpense.id, {
+        periodId: plan.periodId,
+        ...(rate ? { exchangeRateCop: parseAmountInput(rate) } : {}),
+      });
+      await onPlanChanged();
+      setRecentId(movement.id);
+      setApplyDialog(null);
+      onNotify(`«${fixedExpense.description}» asignado a la quincena`);
+    } catch (cause: unknown) {
+      const message = cause instanceof Error ? cause.message : "No se pudo asignar el gasto fijo";
+      if (rate === undefined) setActionError(message);
+      else setApplyError(message);
+    } finally {
+      setApplying(false);
+    }
   }
 
   function startApply(fixedExpense: FixedExpenseResponse): void {
-    if (!plan) {
+    if (!plan || stale) {
       setActionError("Crea o selecciona una quincena antes de asignar un gasto fijo");
       return;
     }
@@ -126,11 +133,11 @@ export default function PlanView({
       return;
     }
 
-    submitApply(fixedExpense, undefined, false);
+    void submitApply(fixedExpense, undefined);
   }
 
   function handleDragOver(event: DragEvent<HTMLElement>): void {
-    if (!plan) return;
+    if (!plan || !event.dataTransfer.types.includes("application/x-fixed-expense-id")) return;
     event.preventDefault();
     event.dataTransfer.dropEffect = "copy";
     setDragActive(true);
@@ -146,96 +153,117 @@ export default function PlanView({
     event.preventDefault();
     setDragActive(false);
 
-    const raw =
-      event.dataTransfer.getData("application/x-fixed-expense-id") ||
-      event.dataTransfer.getData("text/plain");
-    if (!raw) return;
-
-    const id = Number(raw);
-    if (!Number.isInteger(id)) return;
-
-    const fixedExpense = fixedExpenses.find((item) => item.id === id);
+    const id = Number(event.dataTransfer.getData("application/x-fixed-expense-id"));
+    const fixedExpense = fixedExpenses.data?.find((item) => item.id === id);
     if (fixedExpense) startApply(fixedExpense);
+  }
+
+  function renderPlan() {
+    if (error && (!plan || stale)) {
+      return (
+        <section className="panel">
+          <ErrorState title="No se pudo cargar la planificación" message={error} onRetry={onRetry} />
+        </section>
+      );
+    }
+
+    if (!plan) {
+      return (
+        <section className="panel">
+          {loading || selectedPeriodId !== null ? (
+            <Skeleton label="Cargando planificación…" rows={7} />
+          ) : (
+            <EmptyState icon={<CalendarIcon />} title="Todavía no hay quincenas creadas">
+              Crea la primera con «Nueva quincena» para empezar a planificar.
+            </EmptyState>
+          )}
+        </section>
+      );
+    }
+
+    return (
+      <div
+        className={`plan${dragActive ? " drop-active" : ""}`}
+        inert={stale}
+        aria-busy={loading}
+        onDragOver={handleDragOver}
+        onDragLeave={handleDragLeave}
+        onDrop={handleDrop}
+      >
+        {dragActive && (
+          <div className="drop-hint" aria-hidden="true">
+            Suelta aquí para asignar el gasto a esta quincena
+          </div>
+        )}
+
+        <SummaryCards
+          plan={plan}
+          previous={totals ? previousTotals(periods, plan.periodId, totals) : undefined}
+          trend={totals ? balanceTrend(periods, plan.periodId, totals) : []}
+        />
+
+        {error && (
+          <p className="alert" role="alert">
+            <span>No se pudo actualizar la quincena: {error}</span>
+            <button className="button secondary compact" type="button" onClick={onRetry}>
+              Reintentar
+            </button>
+          </p>
+        )}
+
+        <MovementList
+          subtitle={formatPeriodRangeWithYear(plan)}
+          movements={plan.movements}
+          recentId={recentId}
+          onEdit={(movement) => setDialog({ type: movement.type, movement })}
+          onMove={
+            periods.length > 1
+              ? (movement) => setDialog({ type: movement.type, movement, focusPeriod: true })
+              : undefined
+          }
+          onDelete={(movement) => {
+            setDeleteError("");
+            setPendingDelete(movement);
+          }}
+        />
+
+        <div className="primary-actions">
+          <button className="button income" type="button" onClick={() => setDialog({ type: "INCOME" })}>
+            <PlusIcon />
+            Agregar ingreso
+          </button>
+          <button className="button expense" type="button" onClick={() => setDialog({ type: "EXPENSE" })}>
+            <PlusIcon />
+            Agregar gasto
+          </button>
+        </div>
+      </div>
+    );
   }
 
   return (
     <div className="workspace">
       <div className="workspace-main">
-        {plan ? (
-          <section
-            className={`panel plan${dragActive ? " drop-active" : ""}`}
-            onDragOver={handleDragOver}
-            onDragLeave={handleDragLeave}
-            onDrop={handleDrop}
-          >
-            {dragActive && (
-              <div className="drop-hint" aria-hidden="true">
-                Suelta aquí para asignar el gasto a esta quincena
-              </div>
-            )}
-
-            <div className="plan-header">
-              <div>
-                <p className="label">
-                  Planificación actual
-                  <span className="period-year">Año {formatPeriodYear(plan.startDate)}</span>
-                </p>
-                <h2>{formatPeriodRange(plan.startDate, plan.endDate)}</h2>
-              </div>
-              <div className="plan-actions">
-                <button className="button income" type="button" onClick={() => setDialog({ type: "INCOME" })}>
-                  + Agregar ingreso
-                </button>
-                <button className="button expense" type="button" onClick={() => setDialog({ type: "EXPENSE" })}>
-                  + Agregar gasto
-                </button>
-              </div>
-            </div>
-
-            <div className="plan-summary">
-              <article>
-                <p className="label">Ingresos</p>
-                <h3>{formatCop(plan.incomeCop)}</h3>
-              </article>
-              <article>
-                <p className="label">Gastos</p>
-                <h3>{formatCop(plan.expensesCop)}</h3>
-              </article>
-              <article>
-                <p className="label">Saldo</p>
-                <h3 className={plan.balanceCop < 0 ? "balance negative" : "balance"}>
-                  {formatCop(plan.balanceCop)}
-                </h3>
-              </article>
-            </div>
-
-            {loading && <p className="plan-status">Actualizando planificación…</p>}
-            {error && <p className="form-error" role="alert">{error}</p>}
-            {actionError && <p className="form-error" role="alert">{actionError}</p>}
-
-            <h3 className="movements-title">Movimientos de la quincena</h3>
-            <MovementList
-              movements={plan.movements}
-              onEdit={(movement) => setDialog({ type: movement.type, movement })}
-              onDelete={handleDelete}
-            />
-          </section>
-        ) : (
-          <section className="panel plan-empty">
-            <p className="label">Planificación</p>
-            <h2>Todavía no hay quincenas creadas</h2>
-            <p>Crea la primera quincena desde el menú superior para empezar a planificar.</p>
-            {actionError && <p className="form-error" role="alert">{actionError}</p>}
-          </section>
+        {actionError && (
+          <p className="alert" role="alert">
+            <span>{actionError}</span>
+            <button
+              className="button secondary compact"
+              type="button"
+              onClick={() => setActionError("")}
+            >
+              Entendido
+            </button>
+          </p>
         )}
+        {renderPlan()}
       </div>
 
       <FixedExpensesPanel
         fixedExpenses={fixedExpenses}
         appliedIds={appliedIds}
-        canApply={plan !== null}
+        canApply={plan !== null && !stale && !applying}
         onApply={startApply}
-        onChanged={onFixedExpensesChanged}
         onNotify={onNotify}
       />
 
@@ -245,15 +273,26 @@ export default function PlanView({
           movement={dialog.movement}
           periods={periods}
           periodId={plan?.periodId}
+          focusPeriod={dialog.focusPeriod}
           onClose={() => setDialog(null)}
-          onCreated={(movement) => {
-            onMovementCreated();
+          onSaved={(saved) => {
+            void onPlanChanged();
+
+            if (dialog.movement) {
+              const target = periods.find((period) => period.id === saved.periodId);
+              onNotify(
+                target && saved.periodId !== plan?.periodId
+                  ? `Movimiento trasladado a ${formatPeriodRangeWithYear(target)}`
+                  : "Movimiento actualizado correctamente",
+              );
+              return;
+            }
+
+            setRecentId(saved.id);
             onNotify(
-              dialog.movement
-                ? "Movimiento actualizado correctamente"
-                : movement.type === "INCOME"
-                  ? "Ingreso guardado correctamente"
-                  : "Gasto guardado correctamente",
+              saved.type === "INCOME"
+                ? "Ingreso guardado correctamente"
+                : "Gasto guardado correctamente",
             );
           }}
         />
@@ -265,11 +304,10 @@ export default function PlanView({
           submitting={applying}
           error={applyError}
           onCancel={() => {
-            if (applying) return;
             setApplyDialog(null);
             setApplyError("");
           }}
-          onSubmit={(rate) => submitApply(applyDialog, rate, true)}
+          onSubmit={(rate) => void submitApply(applyDialog, rate)}
         />
       )}
 
@@ -277,16 +315,10 @@ export default function PlanView({
         <ConfirmDialog
           title="Eliminar movimiento"
           message={`¿Eliminar el movimiento «${pendingDelete.description}»?`}
-          confirmLabel="Eliminar"
-          danger
           busy={deletingMovement}
           error={deleteError}
-          onCancel={() => {
-            if (deletingMovement) return;
-            setPendingDelete(null);
-            setDeleteError("");
-          }}
-          onConfirm={confirmDelete}
+          onCancel={() => setPendingDelete(null)}
+          onConfirm={() => void confirmDelete()}
         />
       )}
     </div>

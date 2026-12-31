@@ -1,147 +1,144 @@
 import { useState } from "react";
 import { deleteFixedExpense, type FixedExpenseResponse } from "../api";
 import ConfirmDialog from "../ConfirmDialog";
-import { formatDecimal } from "../format";
+import { formatOriginal } from "../format";
+import ActionMenu from "../ui/ActionMenu";
+import { CheckIcon, GripIcon, PencilIcon, PlusIcon, RepeatIcon, TrashIcon } from "../ui/icons";
+import { EmptyState, ErrorState, Skeleton } from "../ui/StateMessage";
+import type { Resource } from "../useResource";
 import FixedExpenseDialog from "./FixedExpenseDialog";
 
 interface FixedExpensesPanelProps {
-  fixedExpenses: FixedExpenseResponse[];
+  fixedExpenses: Resource<FixedExpenseResponse[]>;
   appliedIds: Set<number>;
   canApply: boolean;
   onApply: (fixedExpense: FixedExpenseResponse) => void;
-  onChanged: () => void;
   onNotify: (message: string) => void;
 }
+
+const AVATAR_TONES = 5;
 
 export default function FixedExpensesPanel({
   fixedExpenses,
   appliedIds,
   canApply,
   onApply,
-  onChanged,
   onNotify,
 }: FixedExpensesPanelProps) {
-  const [dialogOpen, setDialogOpen] = useState(false);
-  const [editing, setEditing] = useState<FixedExpenseResponse | undefined>(undefined);
+  const [dialog, setDialog] = useState<{ fixedExpense?: FixedExpenseResponse } | null>(null);
   const [pendingDelete, setPendingDelete] = useState<FixedExpenseResponse | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState("");
+  const { data, error, reload } = fixedExpenses;
 
-  function openCreate(): void {
-    setEditing(undefined);
-    setDialogOpen(true);
-  }
-
-  function openEdit(fixedExpense: FixedExpenseResponse): void {
-    setEditing(fixedExpense);
-    setDialogOpen(true);
-  }
-
-  function requestDelete(fixedExpense: FixedExpenseResponse): void {
-    setDeleteError("");
-    setPendingDelete(fixedExpense);
-  }
-
-  function confirmDelete(): void {
+  async function confirmDelete(): Promise<void> {
     if (!pendingDelete) return;
 
     setDeleting(true);
     setDeleteError("");
-    deleteFixedExpense(pendingDelete.id)
-      .then(() => {
-        setPendingDelete(null);
-        onChanged();
-        onNotify("Gasto fijo eliminado correctamente");
-      })
-      .catch((cause: unknown) => {
-        setDeleteError(cause instanceof Error ? cause.message : "No se pudo eliminar el gasto fijo");
-      })
-      .finally(() => setDeleting(false));
+    try {
+      await deleteFixedExpense(pendingDelete.id);
+      await reload();
+      setPendingDelete(null);
+      onNotify("Gasto fijo eliminado correctamente");
+    } catch (cause: unknown) {
+      setDeleteError(cause instanceof Error ? cause.message : "No se pudo eliminar el gasto fijo");
+    } finally {
+      setDeleting(false);
+    }
   }
 
   return (
     <aside className="panel fixed-expenses" aria-labelledby="fixed-expenses-title">
-      <div className="fixed-expenses-header">
+      <header className="panel-header">
         <div>
-          <p className="label">Gastos repetibles</p>
           <h2 id="fixed-expenses-title">Gastos fijos</h2>
+          <p>
+            <span className="drag-hint">Arrástralos a la quincena o pulsa «Agregar».</span>
+            <span className="tap-hint">Pulsa «Agregar» para sumarlos a la quincena.</span>
+          </p>
         </div>
-        <button className="button compact" type="button" onClick={openCreate}>
-          + Nuevo
-        </button>
-      </div>
+      </header>
 
-      <p className="fixed-expenses-hint">
-        Arrastra un gasto a la quincena visible o pulsa «Agregar a planificación actual».
-      </p>
-
-      {fixedExpenses.length === 0 ? (
-        <p className="empty">
+      {error ? (
+        <ErrorState
+          title="No se pudieron cargar"
+          message={error}
+          onRetry={() => void reload()}
+        />
+      ) : !data ? (
+        <Skeleton label="Cargando gastos fijos…" rows={3} />
+      ) : data.length === 0 ? (
+        <EmptyState icon={<RepeatIcon />} title="Sin gastos fijos">
           Guarda aquí los gastos que repites para asignarlos a cada quincena.
-        </p>
+        </EmptyState>
       ) : (
         <ul className="fixed-expenses-list">
-          {fixedExpenses.map((fixedExpense) => {
+          {data.map((fixedExpense) => {
             const applied = appliedIds.has(fixedExpense.id);
 
             return (
               <li
                 key={fixedExpense.id}
-                className="fixed-expense-card"
-                draggable
+                className={`fixed-expense-card${applied ? " applied" : ""}`}
+                draggable={canApply && !applied}
                 onDragStart={(event) => {
                   event.dataTransfer.setData(
                     "application/x-fixed-expense-id",
                     String(fixedExpense.id),
                   );
-                  event.dataTransfer.setData("text/plain", String(fixedExpense.id));
                   event.dataTransfer.effectAllowed = "copy";
                 }}
               >
-                <div className="fixed-expense-top">
-                  <div className="fixed-expense-info">
-                    <strong>{fixedExpense.description}</strong>
-                    <span>
-                      {formatDecimal(fixedExpense.originalAmount)} {fixedExpense.currency}
-                    </span>
-                  </div>
-
-                  <div className="fixed-expense-actions">
-                    <button
-                      className="icon-action"
-                      type="button"
-                      title="Editar"
-                      aria-label={`Editar ${fixedExpense.description}`}
-                      onClick={() => openEdit(fixedExpense)}
-                    >
-                      <PencilIcon />
-                    </button>
-                    <button
-                      className="icon-action danger"
-                      type="button"
-                      title="Eliminar"
-                      aria-label={`Eliminar ${fixedExpense.description}`}
-                      onClick={() => requestDelete(fixedExpense)}
-                    >
-                      <TrashIcon />
-                    </button>
-                  </div>
-                </div>
-
-                <button
-                  className="link-button fixed-expense-assign"
-                  type="button"
-                  disabled={!canApply || applied}
-                  title={
-                    !canApply
-                      ? "Crea o selecciona una quincena primero"
-                      : applied
-                        ? "Ya está asignado a esta quincena"
-                        : "Agregar a la planificación actual"
-                  }
-                  onClick={() => onApply(fixedExpense)}
+                <span className="grip">
+                  <GripIcon />
+                </span>
+                <span
+                  className={`avatar avatar-${fixedExpense.id % AVATAR_TONES}`}
+                  aria-hidden="true"
                 >
-                  Agregar a planificación actual
+                  {fixedExpense.description.trim().charAt(0).toUpperCase()}
+                </span>
+                <div className="fixed-expense-info">
+                  <strong title={fixedExpense.description}>{fixedExpense.description}</strong>
+                  <span>{formatOriginal(fixedExpense.originalAmount, fixedExpense.currency)}</span>
+                </div>
+                <ActionMenu
+                  label={`Más acciones para ${fixedExpense.description}`}
+                  items={[
+                    {
+                      label: "Editar",
+                      icon: <PencilIcon />,
+                      onSelect: () => setDialog({ fixedExpense }),
+                    },
+                    {
+                      label: "Eliminar",
+                      icon: <TrashIcon />,
+                      danger: true,
+                      onSelect: () => {
+                        setDeleteError("");
+                        setPendingDelete(fixedExpense);
+                      },
+                    },
+                  ]}
+                />
+                {/* aria-disabled en lugar de disabled: así el foco no se pierde al asignar. */}
+                <button
+                  className="assign-button"
+                  type="button"
+                  aria-disabled={!canApply || applied}
+                  aria-label={
+                    applied
+                      ? `${fixedExpense.description}: en esta quincena`
+                      : `Agregar ${fixedExpense.description} a planificación actual`
+                  }
+                  title={applied ? "Ya está asignado a esta quincena" : "Agregar a planificación actual"}
+                  onClick={() => {
+                    if (canApply && !applied) onApply(fixedExpense);
+                  }}
+                >
+                  {applied ? <CheckIcon /> : <PlusIcon />}
+                  {applied ? "En esta quincena" : "Agregar"}
                 </button>
               </li>
             );
@@ -149,12 +146,17 @@ export default function FixedExpensesPanel({
         </ul>
       )}
 
-      {dialogOpen && (
+      <button className="add-dashed" type="button" onClick={() => setDialog({})}>
+        <PlusIcon />
+        Agregar gasto fijo
+      </button>
+
+      {dialog && (
         <FixedExpenseDialog
-          fixedExpense={editing}
-          onClose={() => setDialogOpen(false)}
+          fixedExpense={dialog.fixedExpense}
+          onClose={() => setDialog(null)}
           onSaved={(message) => {
-            onChanged();
+            void reload();
             onNotify(message);
           }}
         />
@@ -164,59 +166,12 @@ export default function FixedExpensesPanel({
         <ConfirmDialog
           title="Eliminar gasto fijo"
           message={`¿Eliminar el gasto fijo «${pendingDelete.description}»? Los movimientos ya asignados no se eliminarán.`}
-          confirmLabel="Eliminar"
-          danger
           busy={deleting}
           error={deleteError}
-          onCancel={() => {
-            if (deleting) return;
-            setPendingDelete(null);
-            setDeleteError("");
-          }}
-          onConfirm={confirmDelete}
+          onCancel={() => setPendingDelete(null)}
+          onConfirm={() => void confirmDelete()}
         />
       )}
     </aside>
-  );
-}
-
-function PencilIcon() {
-  return (
-    <svg
-      width="16"
-      height="16"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <path d="M12 20h9" />
-      <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" />
-    </svg>
-  );
-}
-
-function TrashIcon() {
-  return (
-    <svg
-      width="16"
-      height="16"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <path d="M3 6h18" />
-      <path d="M8 6V4h8v2" />
-      <path d="M19 6l-1 14H6L5 6" />
-      <path d="M10 11v6" />
-      <path d="M14 11v6" />
-    </svg>
   );
 }
