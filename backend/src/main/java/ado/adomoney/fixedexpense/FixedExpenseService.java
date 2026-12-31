@@ -1,5 +1,7 @@
 package ado.adomoney.fixedexpense;
 
+import ado.adomoney.category.CategoryNotFoundException;
+import ado.adomoney.category.CategoryRepository;
 import ado.adomoney.movement.Movement;
 import ado.adomoney.movement.MovementConversionService;
 import ado.adomoney.movement.MovementRepository;
@@ -20,16 +22,19 @@ public class FixedExpenseService {
     private final FixedExpenseRepository repository;
     private final MovementRepository movementRepository;
     private final PeriodRepository periodRepository;
+    private final CategoryRepository categoryRepository;
     private final MovementConversionService conversionService;
 
     public FixedExpenseService(
             FixedExpenseRepository repository,
             MovementRepository movementRepository,
             PeriodRepository periodRepository,
+            CategoryRepository categoryRepository,
             MovementConversionService conversionService) {
         this.repository = repository;
         this.movementRepository = movementRepository;
         this.periodRepository = periodRepository;
+        this.categoryRepository = categoryRepository;
         this.conversionService = conversionService;
     }
 
@@ -42,10 +47,13 @@ public class FixedExpenseService {
 
     @Transactional
     public FixedExpenseResponse create(CreateFixedExpenseRequest request) {
+        validateCategory(request.categoryId());
+
         FixedExpense fixedExpense = new FixedExpense(
                 request.description().trim(),
                 request.originalAmount(),
                 request.currency());
+        fixedExpense.assignCategory(request.categoryId());
 
         return toResponse(repository.saveAndFlush(fixedExpense));
     }
@@ -54,11 +62,13 @@ public class FixedExpenseService {
     public FixedExpenseResponse update(Long id, CreateFixedExpenseRequest request) {
         FixedExpense fixedExpense = repository.findById(id)
                 .orElseThrow(() -> new FixedExpenseNotFoundException(id));
+        validateCategory(request.categoryId());
 
         fixedExpense.update(
                 request.description().trim(),
                 request.originalAmount(),
                 request.currency());
+        fixedExpense.assignCategory(request.categoryId());
 
         return toResponse(repository.saveAndFlush(fixedExpense));
     }
@@ -100,8 +110,15 @@ public class FixedExpenseService {
                 amountCop,
                 request.periodId());
         movement.linkFixedExpense(id);
+        movement.assignCategory(fixedExpense.getCategoryId());
 
-        return toMovementResponse(movementRepository.saveAndFlush(movement));
+        return MovementResponse.from(movementRepository.saveAndFlush(movement));
+    }
+
+    private void validateCategory(Long categoryId) {
+        if (categoryId != null && !categoryRepository.existsById(categoryId)) {
+            throw new CategoryNotFoundException(categoryId);
+        }
     }
 
     private BigDecimal storedRate(FixedExpense fixedExpense, ApplyFixedExpenseRequest request) {
@@ -122,20 +139,7 @@ public class FixedExpenseService {
                 fixedExpense.getId(),
                 fixedExpense.getDescription(),
                 fixedExpense.getOriginalAmount(),
-                fixedExpense.getCurrency());
-    }
-
-    private MovementResponse toMovementResponse(Movement movement) {
-        return new MovementResponse(
-                movement.getId(),
-                movement.getType(),
-                movement.getDate(),
-                movement.getDescription(),
-                movement.getOriginalAmount(),
-                movement.getCurrency(),
-                movement.getExchangeRateCop(),
-                movement.getAmountCop(),
-                movement.getPeriodId(),
-                movement.getFixedExpenseId());
+                fixedExpense.getCurrency(),
+                fixedExpense.getCategoryId());
     }
 }

@@ -30,6 +30,9 @@ public class FixedExpense {
     @Column(name = "currency", nullable = false, length = 10)
     private MovementCurrency currency;
 
+    @Column(name = "category_id")
+    private Long categoryId;
+
     protected FixedExpense() {
     }
 
@@ -53,6 +56,15 @@ public class FixedExpense {
 
     public MovementCurrency getCurrency() {
         return currency;
+    }
+
+    public Long getCategoryId() {
+        return categoryId;
+    }
+
+    /** Un valor nulo deja el registro sin categoría. */
+    public void assignCategory(Long categoryId) {
+        this.categoryId = categoryId;
     }
 
     public void update(String description, BigDecimal originalAmount, MovementCurrency currency) {

@@ -50,6 +50,9 @@ public class Movement {
     @Column(name = "fixed_expense_id")
     private Long fixedExpenseId;
 
+    @Column(name = "category_id")
+    private Long categoryId;
+
     protected Movement() {
     }
 
@@ -110,6 +113,15 @@ public class Movement {
 
     public Long getFixedExpenseId() {
         return fixedExpenseId;
+    }
+
+    public Long getCategoryId() {
+        return categoryId;
+    }
+
+    /** Un valor nulo deja el registro sin categoría. */
+    public void assignCategory(Long categoryId) {
+        this.categoryId = categoryId;
     }
 
     public void linkFixedExpense(Long fixedExpenseId) {

@@ -1,5 +1,7 @@
 package ado.adomoney.movement;
 
+import ado.adomoney.category.CategoryNotFoundException;
+import ado.adomoney.category.CategoryRepository;
 import ado.adomoney.period.PeriodRepository;
 import ado.adomoney.plan.PeriodNotFoundException;
 import org.springframework.data.domain.Sort;
@@ -14,20 +16,24 @@ public class MovementService {
 
     private final MovementRepository repository;
     private final PeriodRepository periodRepository;
+    private final CategoryRepository categoryRepository;
     private final MovementConversionService conversionService;
 
     public MovementService(
             MovementRepository repository,
             PeriodRepository periodRepository,
+            CategoryRepository categoryRepository,
             MovementConversionService conversionService) {
         this.repository = repository;
         this.periodRepository = periodRepository;
+        this.categoryRepository = categoryRepository;
         this.conversionService = conversionService;
     }
 
     @Transactional
     public MovementResponse create(CreateMovementRequest request) {
         validatePeriod(request.periodId());
+        validateCategory(request.categoryId());
         BigDecimal amountCop = convert(request);
 
         Movement movement = new Movement(
@@ -39,8 +45,9 @@ public class MovementService {
                 storedRate(request),
                 amountCop,
                 request.periodId());
+        movement.assignCategory(request.categoryId());
 
-        return toResponse(repository.saveAndFlush(movement));
+        return MovementResponse.from(repository.saveAndFlush(movement));
     }
 
     @Transactional
@@ -48,6 +55,7 @@ public class MovementService {
         Movement movement = repository.findById(id)
                 .orElseThrow(() -> new MovementNotFoundException(id));
         validatePeriod(request.periodId());
+        validateCategory(request.categoryId());
 
         movement.update(
                 request.type(),
@@ -58,8 +66,9 @@ public class MovementService {
                 storedRate(request),
                 convert(request),
                 request.periodId());
+        movement.assignCategory(request.categoryId());
 
-        return toResponse(repository.saveAndFlush(movement));
+        return MovementResponse.from(repository.saveAndFlush(movement));
     }
 
     @Transactional
@@ -73,13 +82,19 @@ public class MovementService {
     @Transactional(readOnly = true)
     public List<MovementResponse> list() {
         return repository.findAll(Sort.by(Sort.Direction.ASC, "id")).stream()
-                .map(this::toResponse)
+                .map(MovementResponse::from)
                 .toList();
     }
 
     private void validatePeriod(Long periodId) {
         if (periodId != null && !periodRepository.existsById(periodId)) {
             throw new PeriodNotFoundException(periodId);
+        }
+    }
+
+    private void validateCategory(Long categoryId) {
+        if (categoryId != null && !categoryRepository.existsById(categoryId)) {
+            throw new CategoryNotFoundException(categoryId);
         }
     }
 
@@ -94,19 +109,5 @@ public class MovementService {
         return request.currency().requiresCopRate()
                 ? request.exchangeRateCop()
                 : null;
-    }
-
-    private MovementResponse toResponse(Movement movement) {
-        return new MovementResponse(
-                movement.getId(),
-                movement.getType(),
-                movement.getDate(),
-                movement.getDescription(),
-                movement.getOriginalAmount(),
-                movement.getCurrency(),
-                movement.getExchangeRateCop(),
-                movement.getAmountCop(),
-                movement.getPeriodId(),
-                movement.getFixedExpenseId());
     }
 }

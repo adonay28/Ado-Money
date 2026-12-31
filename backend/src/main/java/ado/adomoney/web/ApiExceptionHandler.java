@@ -1,5 +1,7 @@
 package ado.adomoney.web;
 
+import ado.adomoney.category.CategoryAlreadyExistsException;
+import ado.adomoney.category.CategoryNotFoundException;
 import ado.adomoney.debt.DebtNotFoundException;
 import ado.adomoney.fixedexpense.FixedExpenseAlreadyAppliedException;
 import ado.adomoney.fixedexpense.FixedExpenseNotFoundException;
@@ -58,6 +60,18 @@ public class ApiExceptionHandler {
 
     @ExceptionHandler(FixedExpenseAlreadyAppliedException.class)
     public ResponseEntity<ApiError> handleFixedExpenseAlreadyApplied(FixedExpenseAlreadyAppliedException exception) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(new ApiError(exception.getMessage(), List.of()));
+    }
+
+    @ExceptionHandler(CategoryNotFoundException.class)
+    public ResponseEntity<ApiError> handleCategoryNotFound(CategoryNotFoundException exception) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(new ApiError(exception.getMessage(), List.of()));
+    }
+
+    @ExceptionHandler(CategoryAlreadyExistsException.class)
+    public ResponseEntity<ApiError> handleCategoryAlreadyExists(CategoryAlreadyExistsException exception) {
         return ResponseEntity.status(HttpStatus.CONFLICT)
                 .body(new ApiError(exception.getMessage(), List.of()));
     }

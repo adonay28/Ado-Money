@@ -42,7 +42,7 @@ public class PlanService {
                 income,
                 expenses,
                 balance,
-                movements.stream().map(this::toResponse).toList());
+                movements.stream().map(MovementResponse::from).toList());
     }
 
     private BigDecimal sum(List<Movement> movements, MovementType type) {
@@ -51,19 +51,5 @@ public class PlanService {
                 .map(Movement::getAmountCop)
                 .reduce(BigDecimal.ZERO, BigDecimal::add)
                 .setScale(2, RoundingMode.HALF_UP);
-    }
-
-    private MovementResponse toResponse(Movement movement) {
-        return new MovementResponse(
-                movement.getId(),
-                movement.getType(),
-                movement.getDate(),
-                movement.getDescription(),
-                movement.getOriginalAmount(),
-                movement.getCurrency(),
-                movement.getExchangeRateCop(),
-                movement.getAmountCop(),
-                movement.getPeriodId(),
-                movement.getFixedExpenseId());
     }
 }
