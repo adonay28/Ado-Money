@@ -30,6 +30,9 @@ public class FixedExpense extends SyncEntity {
     @Column(name = "due_day")
     private Integer dueDay;
 
+    @Column(name = "sort_order", nullable = false)
+    private int sortOrder;
+
     // Texto y no @Enumerated: Hibernate generaría un CHECK con los iconos actuales y SQLite
     // no permite ampliarlo sin reconstruir la tabla cuando se añadan otros.
     @Column(name = "icon", nullable = false, length = 20)
@@ -69,6 +72,10 @@ public class FixedExpense extends SyncEntity {
         return dueDay;
     }
 
+    public int getSortOrder() {
+        return sortOrder;
+    }
+
     public FixedExpenseIcon getIcon() {
         return icon == null || icon.isBlank()
                 ? FixedExpenseIcon.DEFAULT
@@ -88,6 +95,10 @@ public class FixedExpense extends SyncEntity {
     /** Un valor nulo guarda el icono por defecto ya usado para los gastos fijos. */
     public void assignIcon(FixedExpenseIcon icon) {
         this.icon = (icon == null ? FixedExpenseIcon.DEFAULT : icon).name();
+    }
+
+    public void assignSortOrder(int sortOrder) {
+        this.sortOrder = sortOrder;
     }
 
     public void update(String description, BigDecimal originalAmount, MovementCurrency currency) {

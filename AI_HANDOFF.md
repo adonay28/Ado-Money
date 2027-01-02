@@ -68,8 +68,8 @@ Valores temporales del scaffold que no son decisiones de negocio:
 - Entidad `Period`, repositorio, DTOs y servicio de creación manual de quincenas de 14 días.
 - `GET/POST /api/periods` y `GET /api/periods/initial`.
 - `GET /api/plan?periodId=...` con ingresos, gastos y saldo en COP.
-- Entidad `FixedExpense`, repositorio, DTOs y servicio de gastos fijos repetibles. `dueDay` es opcional, entero de 1 a 31 o vacío. `icon` lo elige el usuario, es independiente de la categoría y se guarda como texto validado con `FixedExpenseIcon`. Si se omite al crear, queda `REPEAT`. La migración añade `due_day` e `icon` sin cambiar importes ni monedas.
-- `GET/POST /api/fixed-expenses`, `PUT/DELETE /api/fixed-expenses/{id}` y `POST /api/fixed-expenses/{id}/apply`.
+- Entidad `FixedExpense`, repositorio, DTOs y servicio de gastos fijos repetibles. `dueDay` es opcional, entero de 1 a 31 o vacío. `icon` lo elige el usuario, es independiente de la categoría y se guarda como texto validado con `FixedExpenseIcon`. Si se omite al crear, queda `REPEAT`. `sortOrder` persiste el orden de la lista. La migración añade `due_day`, `icon` y `sort_order` sin cambiar importes ni monedas; los gastos existentes conservan el orden que ya tenían por `created_at`.
+- `GET/POST /api/fixed-expenses`, `PUT/DELETE /api/fixed-expenses/{id}`, `PUT /api/fixed-expenses/order` y `POST /api/fixed-expenses/{id}/apply`.
 - La asignación crea un movimiento de gasto con `fixedExpenseId`; evita duplicados en la misma quincena y exige tasa cuando la plantilla es USD o EUR.
 - Manejo de errores de validación con respuestas 400, quincena, gasto fijo o deuda inexistente con 404 y gasto fijo ya asignado con 409.
 - Entidad `Debt`, repositorio, DTOs y servicio de deudas; conserva importe y moneda originales, captura la tasa para USD o EUR y calcula `amountCop` con 2 decimales mediante `HALF_UP`.
@@ -101,7 +101,8 @@ Valores temporales del scaffold que no son decisiones de negocio:
 - Selector de quincena en el popup para trasladar un movimiento entre planificaciones.
 - Lista de movimientos de la quincena con acciones de editar y eliminar; la eliminación pide confirmación en un popup con el estilo de la app.
 - Confirmaciones de eliminación con un diálogo reutilizable, sin usar los `confirm` nativos del navegador.
-- Panel lateral de gastos fijos repetibles con alta, edición y eliminación. Cada tarjeta muestra el icono elegido en lugar de la inicial. El día de vencimiento se muestra en la tarjeta; en un mes corto se ve el último día de ese mes.
+- Panel lateral de gastos fijos repetibles con alta, edición, eliminación y reordenamiento. Cada tarjeta muestra el icono elegido en lugar de la inicial. El día de vencimiento se muestra en la tarjeta; en un mes corto se ve el último día de ese mes.
+- El orden se cambia arrastrando una tarjeta sobre otra, con las flechas arriba y abajo cuando el asa tiene el foco, o con «Subir» y «Bajar». Arrastrar la tarjeta a la quincena sigue asignándola.
 - Acciones de editar y eliminar con iconos y etiquetas accesibles.
 - Asignación a la quincena visible arrastrando la tarjeta al panel de planificación o pulsando «Agregar a planificación actual».
 - Botón «Agregar a planificación actual» deshabilitado cuando el gasto fijo ya está en la quincena visible.
@@ -119,7 +120,7 @@ Valores temporales del scaffold que no son decisiones de negocio:
 
 ### Android Flutter
 
-- Proyecto `mobile/` con réplicas SQLite de periodos, movimientos, gastos fijos, deudas y categorías. La base local sube a la versión 4 para añadir `icon` en `fixed_expenses`. Un cambio anterior sin icono queda con `REPEAT`.
+- Proyecto `mobile/` con réplicas SQLite de periodos, movimientos, gastos fijos, deudas y categorías. La base local sube a la versión 5 para añadir `sort_order` en `fixed_expenses`. Un cambio anterior sin icono queda con `REPEAT`. La lista de gastos fijos sigue el `sortOrder` recibido.
 - `outbox_queue(op_id, entity, op_type, payload, client_ts, status, last_error)` y `sync_state`.
 - Alta de gasto y outbox en una sola transacción; UUID/opId estables, importes decimales como strings y cálculo offline con `Decimal`.
 - Sync al abrir y manual: push primero, ACK/retry idempotente, pull paginado y cursor transaccional, heartbeat cada 30 segundos en foreground.
@@ -185,6 +186,7 @@ FixedExpense
   description
   originalAmount
   currency: COP | USD | EUR
+  sortOrder
 
 Debt
   id
@@ -215,6 +217,7 @@ Reglas importantes:
 - `GET /api/periods/{id}`
 - `GET/POST /api/fixed-expenses`
 - `PUT/DELETE /api/fixed-expenses/{id}`
+- `PUT /api/fixed-expenses/order`
 - `POST /api/fixed-expenses/{id}/apply`
 - `GET/POST /api/debts`
 - `PUT/DELETE /api/debts/{id}`
@@ -283,6 +286,7 @@ Notas de implementación: el alta pide solo `startDate` y calcula `endDate = sta
 
 - [x] Implementar `FixedExpense` con descripción, importe y moneda.
 - [x] Día de vencimiento opcional, de 1 a 31, informativo. En meses cortos se muestra el último día del mes; el día guardado no cambia y no se generan gastos ni periodos.
+- [x] Orden persistido de la lista de gastos fijos, con arrastre, alternativa de teclado y sin impedir arrastrar una tarjeta a la quincena.
 - [x] Exponer listado, alta, edición y eliminación de gastos fijos.
 - [x] Mostrar los gastos fijos en un panel lateral.
 - [x] Asignar un gasto fijo a la quincena visible arrastrándolo o con el botón «Agregar a planificación actual»; se crea un movimiento de gasto enlazado.

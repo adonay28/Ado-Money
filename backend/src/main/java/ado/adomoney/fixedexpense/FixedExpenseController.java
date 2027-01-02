@@ -36,6 +36,11 @@ public class FixedExpenseController {
         return ResponseEntity.status(HttpStatus.CREATED).body(service.create(request));
     }
 
+    @PutMapping("/order")
+    public List<FixedExpenseResponse> reorder(@Valid @RequestBody ReorderFixedExpensesRequest request) {
+        return service.reorder(request);
+    }
+
     @PutMapping("/{id}")
     public FixedExpenseResponse update(
             @PathVariable String id,

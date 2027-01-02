@@ -59,6 +59,7 @@ export interface FixedExpenseResponse {
   categoryId: string | null;
   dueDay: number | null;
   icon: FixedExpenseIconName;
+  sortOrder: number;
 }
 
 export interface CreateFixedExpenseRequest {
@@ -294,6 +295,18 @@ export function updateFixedExpense(
 
 export function deleteFixedExpense(id: string, signal?: AbortSignal): Promise<void> {
   return request<void>(`/api/fixed-expenses/${id}`, { method: "DELETE", signal });
+}
+
+export function reorderFixedExpenses(
+  ids: string[],
+  signal?: AbortSignal,
+): Promise<FixedExpenseResponse[]> {
+  return request<FixedExpenseResponse[]>("/api/fixed-expenses/order", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ ids }),
+    signal,
+  });
 }
 
 export function applyFixedExpense(

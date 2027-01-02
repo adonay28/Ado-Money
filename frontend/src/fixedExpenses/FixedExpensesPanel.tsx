@@ -1,10 +1,24 @@
-import { useState } from "react";
-import { deleteFixedExpense, type CategoryResponse, type FixedExpenseResponse } from "../api";
+import { useEffect, useRef, useState, type DragEvent, type KeyboardEvent } from "react";
+import {
+  deleteFixedExpense,
+  reorderFixedExpenses,
+  type CategoryResponse,
+  type FixedExpenseResponse,
+} from "../api";
 import CategoryLabel from "../categories/CategoryLabel";
 import ConfirmDialog from "../ConfirmDialog";
 import { formatOriginal } from "../format";
 import ActionMenu from "../ui/ActionMenu";
-import { CheckIcon, GripIcon, PencilIcon, PlusIcon, RepeatIcon, TrashIcon } from "../ui/icons";
+import {
+  ArrowDownIcon,
+  ArrowUpIcon,
+  CheckIcon,
+  GripIcon,
+  PencilIcon,
+  PlusIcon,
+  RepeatIcon,
+  TrashIcon,
+} from "../ui/icons";
 import { EmptyState, ErrorState, Skeleton } from "../ui/StateMessage";
 import type { Resource } from "../useResource";
 import FixedExpenseDialog from "./FixedExpenseDialog";
@@ -21,11 +35,21 @@ interface FixedExpensesPanelProps {
 }
 
 const AVATAR_TONES = 5;
+const DRAG_TYPE = "application/x-fixed-expense-id";
 
 function avatarTone(id: string): number {
   let sum = 0;
   for (const character of id) sum += character.charCodeAt(0);
   return sum % AVATAR_TONES;
+}
+
+function moveId(ids: string[], fromId: string, toIndex: number): string[] {
+  const fromIndex = ids.indexOf(fromId);
+  if (fromIndex < 0 || toIndex < 0 || toIndex >= ids.length || fromIndex === toIndex) return ids;
+  const next = [...ids];
+  next.splice(fromIndex, 1);
+  next.splice(toIndex, 0, fromId);
+  return next;
 }
 
 export default function FixedExpensesPanel({
@@ -40,7 +64,20 @@ export default function FixedExpensesPanel({
   const [pendingDelete, setPendingDelete] = useState<FixedExpenseResponse | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState("");
+  const [reorderError, setReorderError] = useState("");
+  const [reordering, setReordering] = useState(false);
+  const [draggingId, setDraggingId] = useState<string | null>(null);
+  const [dropTargetId, setDropTargetId] = useState<string | null>(null);
+  const [announcement, setAnnouncement] = useState("");
+  const focusId = useRef<string | null>(null);
   const { data, error, reload } = fixedExpenses;
+
+  useEffect(() => {
+    if (!focusId.current || !data) return;
+    const handle = document.querySelector<HTMLElement>(`[data-reorder-id="${focusId.current}"]`);
+    handle?.focus();
+    focusId.current = null;
+  }, [data]);
 
   async function confirmDelete(): Promise<void> {
     if (!pendingDelete) return;
@@ -59,17 +96,96 @@ export default function FixedExpensesPanel({
     }
   }
 
+  async function persistOrder(ids: string[], movedId: string): Promise<void> {
+    if (!data || reordering) return;
+    const current = data.map((item) => item.id);
+    if (ids.join() === current.join()) return;
+
+    setReordering(true);
+    setReorderError("");
+    try {
+      await reorderFixedExpenses(ids);
+      focusId.current = movedId;
+      await reload();
+      const position = ids.indexOf(movedId) + 1;
+      const moved = data.find((item) => item.id === movedId);
+      setAnnouncement(
+        `${moved?.description ?? "Gasto fijo"} quedó en la posición ${position} de ${ids.length}`,
+      );
+      onNotify("Orden de gastos fijos actualizado");
+    } catch (cause: unknown) {
+      setReorderError(cause instanceof Error ? cause.message : "No se pudo guardar el orden");
+      await reload();
+    } finally {
+      setReordering(false);
+      setDraggingId(null);
+      setDropTargetId(null);
+    }
+  }
+
+  function reorderTo(fromId: string, toIndex: number): void {
+    if (!data) return;
+    void persistOrder(
+      moveId(
+        data.map((item) => item.id),
+        fromId,
+        toIndex,
+      ),
+      fromId,
+    );
+  }
+
+  function handleListDragOver(event: DragEvent<HTMLElement>, targetId: string): void {
+    if (!event.dataTransfer.types.includes(DRAG_TYPE)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    event.dataTransfer.dropEffect = "move";
+    setDropTargetId(targetId);
+  }
+
+  function handleListDrop(event: DragEvent<HTMLElement>, targetId: string): void {
+    const fromId = event.dataTransfer.getData(DRAG_TYPE) || draggingId;
+    if (!fromId || !data) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const targetIndex = data.findIndex((item) => item.id === targetId);
+    reorderTo(fromId, targetIndex);
+  }
+
+  function handleGripKey(event: KeyboardEvent<HTMLElement>, id: string, index: number): void {
+    if (event.key === "ArrowUp") {
+      event.preventDefault();
+      reorderTo(id, index - 1);
+    } else if (event.key === "ArrowDown") {
+      event.preventDefault();
+      reorderTo(id, index + 1);
+    }
+  }
+
   return (
     <aside className="panel fixed-expenses" aria-labelledby="fixed-expenses-title">
       <header className="panel-header">
         <div>
           <h2 id="fixed-expenses-title">Gastos fijos</h2>
           <p>
-            <span className="drag-hint">Arrástralos a la quincena o pulsa «Agregar».</span>
-            <span className="tap-hint">Pulsa «Agregar» para sumarlos a la quincena.</span>
+            <span className="drag-hint">
+              Arrastra el asa para ordenar, o la tarjeta hacia la quincena. También puedes usar las
+              flechas del teclado en el asa.
+            </span>
+            <span className="tap-hint">Pulsa «Agregar» para sumarlos a la quincena. El menú cambia el orden.</span>
           </p>
         </div>
       </header>
+
+      <p className="sr-only" aria-live="polite">
+        {announcement}
+      </p>
+
+      {reorderError && (
+        <p className="alert" role="alert">
+          {reorderError}
+        </p>
+      )}
 
       {error ? (
         <ErrorState
@@ -85,20 +201,37 @@ export default function FixedExpensesPanel({
         </EmptyState>
       ) : (
         <ul className="fixed-expenses-list">
-          {data.map((fixedExpense) => {
+          {data.map((fixedExpense, index) => {
             const applied = appliedIds.has(fixedExpense.id);
 
             return (
               <li
                 key={fixedExpense.id}
-                className={`fixed-expense-card${applied ? " applied" : ""}`}
-                draggable={canApply && !applied}
+                className={`fixed-expense-card${applied ? " applied" : ""}${
+                  draggingId === fixedExpense.id ? " dragging" : ""
+                }${dropTargetId === fixedExpense.id && draggingId !== fixedExpense.id ? " drop-target" : ""}`}
+                draggable={!reordering}
                 onDragStart={(event) => {
-                  event.dataTransfer.setData("application/x-fixed-expense-id", fixedExpense.id);
-                  event.dataTransfer.effectAllowed = "copy";
+                  event.dataTransfer.setData(DRAG_TYPE, fixedExpense.id);
+                  event.dataTransfer.effectAllowed = "copyMove";
+                  setDraggingId(fixedExpense.id);
                 }}
+                onDragEnd={() => {
+                  setDraggingId(null);
+                  setDropTargetId(null);
+                }}
+                onDragOver={(event) => handleListDragOver(event, fixedExpense.id)}
+                onDrop={(event) => handleListDrop(event, fixedExpense.id)}
               >
-                <span className="grip">
+                <span
+                  className="grip"
+                  role="button"
+                  tabIndex={reordering || data.length < 2 ? -1 : 0}
+                  data-reorder-id={fixedExpense.id}
+                  aria-label={`Reordenar ${fixedExpense.description}. Usa las flechas arriba y abajo.`}
+                  aria-disabled={reordering || data.length < 2}
+                  onKeyDown={(event) => handleGripKey(event, fixedExpense.id, index)}
+                >
                   <GripIcon />
                 </span>
                 <span
@@ -135,6 +268,24 @@ export default function FixedExpensesPanel({
                 <ActionMenu
                   label={`Más acciones para ${fixedExpense.description}`}
                   items={[
+                    ...(index > 0
+                      ? [
+                          {
+                            label: "Subir",
+                            icon: <ArrowUpIcon />,
+                            onSelect: () => reorderTo(fixedExpense.id, index - 1),
+                          },
+                        ]
+                      : []),
+                    ...(index < data.length - 1
+                      ? [
+                          {
+                            label: "Bajar",
+                            icon: <ArrowDownIcon />,
+                            onSelect: () => reorderTo(fixedExpense.id, index + 1),
+                          },
+                        ]
+                      : []),
                     {
                       label: "Editar",
                       icon: <PencilIcon />,
