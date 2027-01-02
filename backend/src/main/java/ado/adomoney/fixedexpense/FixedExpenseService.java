@@ -16,7 +16,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 @Service
 public class FixedExpenseService {
@@ -45,7 +49,7 @@ public class FixedExpenseService {
 
     @Transactional(readOnly = true)
     public List<FixedExpenseResponse> list() {
-        return repository.findByDeletedAtIsNullOrderByCreatedAtAsc().stream()
+        return repository.findByDeletedAtIsNullOrderBySortOrderAscCreatedAtAsc().stream()
                 .map(this::toResponse)
                 .toList();
     }
@@ -61,6 +65,7 @@ public class FixedExpenseService {
         fixedExpense.assignCategory(request.categoryId());
         fixedExpense.assignDueDay(request.dueDay());
         fixedExpense.assignIcon(request.icon());
+        fixedExpense.assignSortOrder(repository.findMaxSortOrder() + 1);
 
         FixedExpense saved = repository.saveAndFlush(fixedExpense);
         changeLogService.recordLocal(SyncEntityTypes.FIXED_EXPENSE, saved, ChangeOperation.UPSERT);
@@ -87,6 +92,46 @@ public class FixedExpenseService {
         FixedExpense saved = repository.saveAndFlush(fixedExpense);
         changeLogService.recordLocal(SyncEntityTypes.FIXED_EXPENSE, saved, ChangeOperation.UPSERT);
         return toResponse(saved);
+    }
+
+    /**
+     * Guarda el orden de la lista. {@code ids} debe ser exactamente el conjunto
+     * de gastos fijos vivos, sin duplicados. No cambia importes, monedas,
+     * categorías, vencimiento ni iconos.
+     */
+    @Transactional
+    public List<FixedExpenseResponse> reorder(ReorderFixedExpensesRequest request) {
+        List<String> ids = request.ids();
+        List<FixedExpense> live = repository.findByDeletedAtIsNullOrderBySortOrderAscCreatedAtAsc();
+        Set<String> liveIds = new HashSet<>();
+        Map<String, FixedExpense> byId = new LinkedHashMap<>();
+        for (FixedExpense fixedExpense : live) {
+            liveIds.add(fixedExpense.getId());
+            byId.put(fixedExpense.getId(), fixedExpense);
+        }
+
+        Set<String> requested = new HashSet<>();
+        for (String id : ids) {
+            if (id == null || id.isBlank() || !requested.add(id)) {
+                throw new IllegalArgumentException("El orden debe incluir cada gasto fijo una sola vez");
+            }
+        }
+        if (!requested.equals(liveIds)) {
+            throw new IllegalArgumentException("El orden debe incluir todos los gastos fijos actuales");
+        }
+
+        int index = 0;
+        for (String id : ids) {
+            FixedExpense fixedExpense = byId.get(id);
+            if (fixedExpense.getSortOrder() != index) {
+                fixedExpense.assignSortOrder(index);
+                fixedExpense.markUpdated();
+                FixedExpense saved = repository.saveAndFlush(fixedExpense);
+                changeLogService.recordLocal(SyncEntityTypes.FIXED_EXPENSE, saved, ChangeOperation.UPSERT);
+            }
+            index++;
+        }
+        return list();
     }
 
     @Transactional
@@ -161,6 +206,7 @@ public class FixedExpenseService {
                 fixedExpense.getCurrency(),
                 fixedExpense.getCategoryId(),
                 fixedExpense.getDueDay(),
-                fixedExpense.getIcon());
+                fixedExpense.getIcon(),
+                fixedExpense.getSortOrder());
     }
 }

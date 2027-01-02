@@ -11,5 +11,6 @@ public record FixedExpenseResponse(
         MovementCurrency currency,
         String categoryId,
         Integer dueDay,
-        FixedExpenseIcon icon) {
+        FixedExpenseIcon icon,
+        int sortOrder) {
 }

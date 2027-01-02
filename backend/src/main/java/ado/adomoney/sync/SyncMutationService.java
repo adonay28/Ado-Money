@@ -275,6 +275,10 @@ public class SyncMutationService {
                 fixedExpense.assignCategory(validatedCategory(request.categoryId()));
                 fixedExpense.assignDueDay(request.dueDay());
                 fixedExpense.assignIcon(request.icon());
+                Integer sortOrder = optionalInt(payload, "sortOrder");
+                fixedExpense.assignSortOrder(sortOrder == null
+                        ? fixedExpenseRepository.findMaxSortOrder() + 1
+                        : sortOrder);
                 yield fixedExpense;
             }
             case SyncEntityTypes.DEBT -> {
@@ -333,6 +337,10 @@ public class SyncMutationService {
                 fixedExpense.assignDueDay(request.dueDay());
                 if (request.icon() != null) {
                     fixedExpense.assignIcon(request.icon());
+                }
+                Integer sortOrder = optionalInt(payload, "sortOrder");
+                if (sortOrder != null) {
+                    fixedExpense.assignSortOrder(sortOrder);
                 }
             }
             case SyncEntityTypes.DEBT -> {
@@ -423,6 +431,17 @@ public class SyncMutationService {
     private String optionalText(JsonNode payload, String field) {
         JsonNode value = payload.get(field);
         return value == null || value.isNull() ? null : value.asText();
+    }
+
+    private Integer optionalInt(JsonNode payload, String field) {
+        JsonNode value = payload.get(field);
+        if (value == null || value.isNull()) {
+            return null;
+        }
+        if (!value.isIntegralNumber() || !value.canConvertToInt()) {
+            throw new SyncRejectedException(field + " debe ser un entero");
+        }
+        return value.intValue();
     }
 
 }

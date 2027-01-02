@@ -124,6 +124,7 @@ final class FixedExpense {
     this.categoryId,
     this.dueDay,
     this.icon = 'REPEAT',
+    this.sortOrder = 0,
     this.createdAt,
     this.updatedAt,
     this.version = 0,
@@ -138,6 +139,7 @@ final class FixedExpense {
   final String? categoryId;
   final int? dueDay;
   final String icon;
+  final int sortOrder;
   final String? createdAt;
   final String? updatedAt;
   final int version;
@@ -152,6 +154,7 @@ final class FixedExpense {
     categoryId: nullableText(map['category_id']),
     dueDay: nullableInt(map['due_day']),
     icon: nullableText(map['icon']) ?? 'REPEAT',
+    sortOrder: integerValue(map['sort_order']),
     createdAt: nullableText(map['created_at']),
     updatedAt: nullableText(map['updated_at']),
     version: integerValue(map['version']),

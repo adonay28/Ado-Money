@@ -63,7 +63,8 @@ public class SqliteSchemaMigration implements InitializingBean {
                 currency varchar(10) not null check (currency in ('COP','USD','EUR')),
                 category_id TEXT,
                 due_day INTEGER,
-                icon varchar(20) not null
+                icon varchar(20) not null,
+                sort_order INTEGER not null
             )
             """;
 
@@ -182,6 +183,8 @@ public class SqliteSchemaMigration implements InitializingBean {
         boolean dueDayBackupRequired = !backupRequired && !categoryBackupRequired && needsDueDaySchema(connection);
         boolean iconBackupRequired = !backupRequired && !categoryBackupRequired && !dueDayBackupRequired
                 && needsIconSchema(connection);
+        boolean sortOrderBackupRequired = !backupRequired && !categoryBackupRequired && !dueDayBackupRequired
+                && !iconBackupRequired && needsSortOrderSchema(connection);
         if (backupRequired) {
             backupDatabase(connection, "pre-sync");
         } else if (categoryBackupRequired) {
@@ -190,12 +193,15 @@ public class SqliteSchemaMigration implements InitializingBean {
             backupDatabase(connection, "pre-due-day");
         } else if (iconBackupRequired) {
             backupDatabase(connection, "pre-fixed-expense-icon");
+        } else if (sortOrderBackupRequired) {
+            backupDatabase(connection, "pre-fixed-expense-order");
         }
 
         boolean autoCommit = connection.getAutoCommit();
         connection.setAutoCommit(false);
         try {
             Map<String, String> periodIds = existingIds(connection, "periods");
+            boolean rebuiltFixedExpenses = needsMigration(connection, "fixed_expenses");
             Map<String, String> fixedExpenseIds = existingIds(connection, "fixed_expenses");
             Map<String, String> debtIds = existingIds(connection, "debts");
             Map<String, String> movementIds = existingIds(connection, "movements");
@@ -224,6 +230,10 @@ public class SqliteSchemaMigration implements InitializingBean {
             addColumnIfMissing(connection, "fixed_expenses", "due_day", "INTEGER");
             addIconColumnIfMissing(connection);
             fillMissingIcons(connection);
+            boolean addedSortOrder = addSortOrderColumnIfMissing(connection);
+            if (rebuiltFixedExpenses || addedSortOrder) {
+                assignSortOrdersByCreatedAt(connection);
+            }
             connection.commit();
         } catch (SQLException exception) {
             connection.rollback();
@@ -286,6 +296,8 @@ public class SqliteSchemaMigration implements InitializingBean {
                                         && !rows.getString(column).isBlank()
                                         ? rows.getString(column)
                                         : "REPEAT");
+                        case "sort_order" -> insert.setInt(parameter++,
+                                oldColumns.contains(column) ? rows.getInt(column) : 0);
                         default -> insert.setString(parameter++,
                                 oldColumns.contains(column) ? rows.getString(column) : null);
                     }
@@ -386,6 +398,15 @@ public class SqliteSchemaMigration implements InitializingBean {
         }
     }
 
+    private boolean needsSortOrderSchema(Connection connection) {
+        try {
+            return tableSql(connection, "fixed_expenses") != null
+                    && !columns(connection, "fixed_expenses").contains("sort_order");
+        } catch (SQLException exception) {
+            throw new IllegalStateException("No se pudo inspeccionar el esquema de orden", exception);
+        }
+    }
+
     private boolean needsDueDaySchema(Connection connection) {
         try {
             return tableSql(connection, "fixed_expenses") != null
@@ -431,6 +452,44 @@ public class SqliteSchemaMigration implements InitializingBean {
             statement.executeUpdate(
                     "UPDATE \"fixed_expenses\" SET \"icon\" = 'REPEAT' WHERE \"icon\" IS NULL OR trim(\"icon\") = ''");
         }
+    }
+
+    private boolean addSortOrderColumnIfMissing(Connection connection) throws SQLException {
+        if (tableSql(connection, "fixed_expenses") == null
+                || columns(connection, "fixed_expenses").contains("sort_order")) {
+            return false;
+        }
+        try (Statement statement = connection.createStatement()) {
+            statement.execute(
+                    "ALTER TABLE \"fixed_expenses\" ADD COLUMN \"sort_order\" INTEGER NOT NULL DEFAULT 0");
+        }
+        log.info("Columna 'fixed_expenses.sort_order' añadida");
+        return true;
+    }
+
+    /** Conserva el orden visible actual, que hasta ahora seguía {@code created_at}. */
+    private void assignSortOrdersByCreatedAt(Connection connection) throws SQLException {
+        if (tableSql(connection, "fixed_expenses") == null
+                || !columns(connection, "fixed_expenses").contains("sort_order")) {
+            return;
+        }
+        List<String> ids = new ArrayList<>();
+        try (Statement statement = connection.createStatement();
+             ResultSet rows = statement.executeQuery(
+                     "SELECT id FROM \"fixed_expenses\" ORDER BY created_at ASC, id ASC")) {
+            while (rows.next()) {
+                ids.add(rows.getString(1));
+            }
+        }
+        try (PreparedStatement update = connection.prepareStatement(
+                "UPDATE \"fixed_expenses\" SET \"sort_order\" = ? WHERE id = ?")) {
+            for (int index = 0; index < ids.size(); index++) {
+                update.setInt(1, index);
+                update.setString(2, ids.get(index));
+                update.executeUpdate();
+            }
+        }
+        log.info("Orden estable asignado a {} gastos fijos", ids.size());
     }
 
     private void addColumnIfMissing(Connection connection, String table, String column, String type)

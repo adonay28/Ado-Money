@@ -121,7 +121,7 @@ Implementado:
 - Creación manual de periodos de 14 días y selección de la quincena vigente o más cercana.
 - `GET/POST /api/periods`, `GET /api/periods/initial` y `GET /api/plan?periodId=...`.
 - Frontend con menú horizontal de quincenas, vista de planificación, popups para ingresos y gastos, edición, eliminación y traslado de movimientos entre quincenas.
-- Gastos fijos repetibles: alta, edición, eliminación y panel lateral. Cada gasto fijo guarda el icono que elige el usuario, independiente de la categoría.
+- Gastos fijos repetibles: alta, edición, eliminación, panel lateral y orden persistido de la lista. Cada gasto fijo guarda el icono que elige el usuario, independiente de la categoría.
 - Día de vencimiento opcional en cada gasto fijo: entero de 1 a 31 o vacío, informativo. Si el mes no tiene ese día, la app muestra el último día de ese mes y el día guardado no cambia. No genera gastos ni periodos.
 - Asignación de un gasto fijo a la quincena visible arrastrándolo o con «Agregar a planificación actual»; se crea un movimiento de gasto enlazado.
 - Tasa COP por USD solicitada al asignar un gasto fijo en USD y bloqueo de duplicados por quincena.

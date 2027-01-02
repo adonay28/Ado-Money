@@ -128,6 +128,7 @@ void main() {
                 'categoryId': null,
                 'dueDay': 31,
                 'icon': 'HOME',
+                'sortOrder': 2,
               },
             ),
           ],
@@ -140,6 +141,7 @@ void main() {
       expect(expenses, hasLength(1));
       expect(expenses.single.dueDay, 31);
       expect(expenses.single.icon, 'HOME');
+      expect(expenses.single.sortOrder, 2);
       expect(expenses.single.originalAmount, '1450000');
       expect(expenses.single.currency, 'COP');
     });
@@ -171,8 +173,51 @@ void main() {
 
       final expenses = await database.fixedExpenses();
       expect(expenses.single.icon, 'REPEAT');
+      expect(expenses.single.sortOrder, 0);
       expect(expenses.single.originalAmount, '30');
       expect(expenses.single.currency, 'USD');
+    });
+
+    test('lists fixed expenses in the saved order', () async {
+      await database.applyChangePage(
+        ChangePage(
+          changes: [
+            SyncChange(
+              seq: 1,
+              entity: 'fixedExpense',
+              entityId: 'fixed-b',
+              opType: 'UPSERT',
+              createdAt: '2026-12-23T12:00:00.000Z',
+              payload: {
+                ...metadata('fixed-b'),
+                'description': 'Spotify',
+                'originalAmount': '5.99',
+                'currency': 'USD',
+                'sortOrder': 0,
+              },
+            ),
+            SyncChange(
+              seq: 2,
+              entity: 'fixedExpense',
+              entityId: 'fixed-a',
+              opType: 'UPSERT',
+              createdAt: '2026-12-23T12:00:01.000Z',
+              payload: {
+                ...metadata('fixed-a'),
+                'description': 'Arriendo',
+                'originalAmount': '1450000',
+                'currency': 'COP',
+                'sortOrder': 1,
+              },
+            ),
+          ],
+          nextSeq: 2,
+          hasMore: false,
+        ),
+      );
+
+      final expenses = await database.fixedExpenses();
+      expect(expenses.map((expense) => expense.description), ['Spotify', 'Arriendo']);
     });
 
     test('stores a category change and keeps the cursor', () async {

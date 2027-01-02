@@ -18,6 +18,7 @@ import tools.jackson.databind.ObjectMapper;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 import static org.hamcrest.Matchers.containsString;
@@ -433,6 +434,78 @@ class FixedExpenseControllerTest {
     }
 
     @Test
+    void reordersFixedExpensesAndKeepsTheirBusinessFields() throws Exception {
+        Map<String, Object> rent = payload("Arriendo", "1500000", "COP");
+        rent.put("dueDay", 5);
+        rent.put("icon", "HOME");
+        String rentId = createFixedExpense(rent);
+
+        Map<String, Object> internet = payload("Internet", "30", "USD");
+        internet.put("dueDay", 12);
+        internet.put("icon", "INTERNET");
+        String internetId = createFixedExpense(internet);
+
+        mockMvc.perform(put("/api/fixed-expenses/order")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("ids", List.of(internetId, rentId)))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value(internetId))
+                .andExpect(jsonPath("$[0].description").value("Internet"))
+                .andExpect(jsonPath("$[0].originalAmount").value(30))
+                .andExpect(jsonPath("$[0].currency").value("USD"))
+                .andExpect(jsonPath("$[0].dueDay").value(12))
+                .andExpect(jsonPath("$[0].icon").value("INTERNET"))
+                .andExpect(jsonPath("$[0].sortOrder").value(0))
+                .andExpect(jsonPath("$[1].id").value(rentId))
+                .andExpect(jsonPath("$[1].description").value("Arriendo"))
+                .andExpect(jsonPath("$[1].originalAmount").value(1500000))
+                .andExpect(jsonPath("$[1].currency").value("COP"))
+                .andExpect(jsonPath("$[1].dueDay").value(5))
+                .andExpect(jsonPath("$[1].icon").value("HOME"))
+                .andExpect(jsonPath("$[1].sortOrder").value(1));
+
+        mockMvc.perform(get("/api/fixed-expenses"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value(internetId))
+                .andExpect(jsonPath("$[1].id").value(rentId));
+
+        Map<String, Object> edited = payload("Internet fibra", "35", "USD");
+        edited.put("dueDay", 12);
+        edited.put("icon", "INTERNET");
+        mockMvc.perform(put("/api/fixed-expenses/" + internetId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(edited)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.sortOrder").value(0))
+                .andExpect(jsonPath("$.description").value("Internet fibra"));
+
+        mockMvc.perform(get("/api/fixed-expenses"))
+                .andExpect(jsonPath("$[0].id").value(internetId))
+                .andExpect(jsonPath("$[1].id").value(rentId));
+    }
+
+    @Test
+    void rejectsAnIncompleteOrUnknownReorder() throws Exception {
+        String rentId = createFixedExpense(payload("Arriendo", "10", "COP"));
+        createFixedExpense(payload("Internet", "30", "USD"));
+
+        mockMvc.perform(put("/api/fixed-expenses/order")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("ids", List.of(rentId)))))
+                .andExpect(status().isBadRequest());
+
+        mockMvc.perform(put("/api/fixed-expenses/order")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "ids", List.of(rentId, "00000000-0000-0000-0000-000000000001")))))
+                .andExpect(status().isBadRequest());
+
+        mockMvc.perform(get("/api/fixed-expenses"))
+                .andExpect(jsonPath("$[0].description").value("Arriendo"))
+                .andExpect(jsonPath("$[1].description").value("Internet"));
+    }
+
+    @Test
     void rejectsApplyOfUnknownFixedExpense() throws Exception {
         Period period = periodRepository.saveAndFlush(
                 new Period(LocalDate.of(2026, 11, 27), LocalDate.of(2026, 12, 10)));
@@ -441,6 +514,17 @@ class FixedExpenseControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(applyPayload(period.getId()))))
                 .andExpect(status().isNotFound());
+    }
+
+    private String createFixedExpense(Map<String, Object> body) throws Exception {
+        String response = mockMvc.perform(post("/api/fixed-expenses")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(body)))
+                .andExpect(status().isCreated())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        return objectMapper.readTree(response).get("id").asText();
     }
 
     private Map<String, Object> payload(String description, String amount, String currency) {

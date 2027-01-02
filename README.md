@@ -17,8 +17,8 @@ Scaffold inicial creado y verificado el 2026-11-25, ampliado el mismo día con e
 - Menú superior horizontal de quincenas y popups separados para agregar ingresos y gastos.
 - Edición y eliminación de movimientos desde la tabla de la quincena.
 - Traslado de movimientos entre quincenas desde el selector del popup de edición.
-- Gastos fijos repetibles configurables desde un panel lateral, con día de vencimiento opcional del 1 al 31 e icono elegido por el usuario, independiente de la categoría.
-- Asignación de un gasto fijo a la quincena visible arrastrándolo o pulsando «Agregar a planificación actual».
+- Gastos fijos repetibles configurables desde un panel lateral, con día de vencimiento opcional del 1 al 31, icono elegido por el usuario y orden de la lista persistido.
+- Asignación de un gasto fijo a la quincena visible arrastrándolo o pulsando «Agregar a planificación actual». El orden de la lista se cambia arrastrando una tarjeta sobre otra, con las flechas del teclado en el asa o con «Subir» y «Bajar».
 - Tasa COP por la moneda extranjera capturada al asignar un gasto fijo en USD o EUR; no se guarda en la plantilla.
 - Protección contra asignar dos veces el mismo gasto fijo en una quincena.
 - Notificación breve de éxito al crear, editar o eliminar movimientos, crear quincenas y asignar gastos fijos.
@@ -134,6 +134,7 @@ FixedExpense
   currency: COP | USD | EUR
   categoryId       # opcional
   dueDay           # opcional; entero de 1 a 31
+  sortOrder        # orden de la lista; los gastos existentes conservan el orden por created_at
   icon             # elegido por el usuario; independiente de la categoría
 
 Category
@@ -172,9 +173,10 @@ El host registra cada mutación en `sync_change_log` con un `seq` monotónico. L
 - `GET /api/periods/initial` → quincena vigente o más cercana; `204` si no hay ninguna.
 - `POST /api/periods` — crea manualmente una quincena de 14 días desde una fecha de inicio.
 - `GET /api/plan?periodId=...` — devuelve ingresos, gastos, saldo y movimientos de esa quincena en COP.
-- `GET /api/fixed-expenses` → lista los gastos fijos repetibles.
+- `GET /api/fixed-expenses` → lista los gastos fijos repetibles en el orden guardado.
 - `POST /api/fixed-expenses` — crea un gasto fijo con descripción, importe y moneda. `dueDay` es opcional y debe ser un entero de 1 a 31 o vacío. `icon` es opcional; si se omite queda `REPEAT`.
-- `PUT /api/fixed-expenses/{id}` — edita un gasto fijo, incluidos el día de vencimiento y el icono. Si se omite `icon`, se conserva el icono ya guardado.
+- `PUT /api/fixed-expenses/{id}` — edita un gasto fijo, incluidos el día de vencimiento y el icono. Si se omite `icon`, se conserva el icono ya guardado. No cambia el orden.
+- `PUT /api/fixed-expenses/order` — guarda el orden de la lista. El cuerpo es `{ "ids": [...] }` con cada gasto fijo activo una sola vez. No cambia importes, monedas, categorías, vencimiento ni iconos.
 - `DELETE /api/fixed-expenses/{id}` — marca un gasto fijo como eliminado; responde `204`.
 - `POST /api/fixed-expenses/{id}/apply` — asigna el gasto fijo a una quincena y crea un movimiento de gasto; exige tasa si la moneda no es COP y responde `409` si ya está asignado a esa quincena.
 - `GET /api/debts` → lista las deudas registradas.
@@ -234,6 +236,8 @@ Hibernate usa `ddl-auto=validate`. La migración previa añade la tabla `categor
 
 La misma migración añade `due_day` en `fixed_expenses`. Los gastos fijos existentes quedan sin día de vencimiento y conservan importe y moneda. Si la base ya tenía el esquema de categorías, el arranque guarda antes un respaldo `.pre-due-day-<fecha UTC>.db`. Si el changelog ya tenía historial, se reemiten los gastos fijos para que los Android emparejados reciban `dueDay`.
 
+La migración también añade `sort_order` en `fixed_expenses`. Los gastos existentes reciben un orden estable según `created_at` y el identificador, sin cambiar importes, monedas, categorías, vencimiento ni iconos. Si la base ya tenía iconos, el arranque guarda antes un respaldo `.pre-fixed-expense-order-<fecha UTC>.db`. Si el changelog ya tenía historial, se reemiten los gastos fijos para que los Android emparejados reciban `sortOrder`. Un gasto nuevo queda al final de la lista.
+
 La migración también añade `icon` en `fixed_expenses`. Los gastos fijos existentes quedan con `REPEAT` y conservan importe, moneda, categoría y día de vencimiento. Si la base ya tenía el día de vencimiento, el arranque guarda antes un respaldo `.pre-fixed-expense-icon-<fecha UTC>.db`. Si el changelog ya tenía historial, se reemiten los gastos fijos para que los Android emparejados reciban `icon`.
 
 La lista inicial se crea una sola vez. La marca vive en `sync_settings` (`categories.seeded`), no en `PRAGMA user_version`. Los identificadores de esas seis categorías son deterministas, así que dos bases que aún no se han sincronizado no las duplican. Si el changelog ya tenía historial, la migración anota las categorías y vuelve a emitir los movimientos y gastos fijos para que los Android emparejados reciban `categoryId`.
@@ -288,6 +292,12 @@ flutter analyze
 flutter test
 flutter build apk --release
 ```
+
+Resultado verificado el 2027-01-01, sobre el orden de los gastos fijos:
+
+- 98 tests de backend en verde, incluidos el endpoint de orden y la migración de `sort_order` sobre una base anterior y otra ya migrada.
+- Build y lint del frontend correctos.
+- 29 pruebas de Flutter en verde y análisis estático sin incidencias. La prueba de integración contra el host quedó omitida, como en las ejecuciones anteriores sin host.
 
 Resultado verificado el 2026-12-31:
 

@@ -11,7 +11,10 @@ public interface FixedExpenseRepository extends JpaRepository<FixedExpense, Stri
 
     Optional<FixedExpense> findByIdAndDeletedAtIsNull(String id);
 
-    List<FixedExpense> findByDeletedAtIsNullOrderByCreatedAtAsc();
+    List<FixedExpense> findByDeletedAtIsNullOrderBySortOrderAscCreatedAtAsc();
+
+    @Query("select coalesce(max(record.sortOrder), -1) from FixedExpense record")
+    int findMaxSortOrder();
 
     boolean existsByIdAndDeletedAtIsNull(String id);
 

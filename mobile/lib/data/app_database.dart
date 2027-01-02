@@ -21,7 +21,7 @@ final class AppDatabase {
     _database = await (factory ?? databaseFactory).openDatabase(
       path,
       options: OpenDatabaseOptions(
-        version: 4,
+        version: 5,
         onCreate: (db, version) async {
           await db.execute('''
             CREATE TABLE periods (
@@ -67,6 +67,7 @@ final class AppDatabase {
               category_id TEXT,
               due_day INTEGER,
               icon TEXT NOT NULL DEFAULT 'REPEAT',
+              sort_order INTEGER NOT NULL DEFAULT 0,
               created_at TEXT,
               updated_at TEXT,
               version INTEGER NOT NULL DEFAULT 0,
@@ -152,6 +153,11 @@ final class AppDatabase {
           if (oldVersion < 4) {
             await db.execute(
               "ALTER TABLE fixed_expenses ADD COLUMN icon TEXT NOT NULL DEFAULT 'REPEAT'",
+            );
+          }
+          if (oldVersion < 5) {
+            await db.execute(
+              'ALTER TABLE fixed_expenses ADD COLUMN sort_order INTEGER NOT NULL DEFAULT 0',
             );
           }
         },
@@ -257,7 +263,7 @@ final class AppDatabase {
     final rows = await _db.query(
       'fixed_expenses',
       where: 'deleted_at IS NULL',
-      orderBy: 'description COLLATE NOCASE ASC, id ASC',
+      orderBy: 'sort_order ASC, created_at ASC, id ASC',
     );
     return rows.map(FixedExpense.fromMap).toList(growable: false);
   }
@@ -469,6 +475,7 @@ final class AppDatabase {
           'category_id': nullableText(payload['categoryId']),
           'due_day': nullableInt(payload['dueDay']),
           'icon': nullableText(payload['icon']) ?? 'REPEAT',
+          'sort_order': nullableInt(payload['sortOrder']) ?? 0,
         }, conflictAlgorithm: ConflictAlgorithm.replace);
         break;
       case 'category':
