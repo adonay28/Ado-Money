@@ -37,6 +37,7 @@ export interface FixedExpenseResponse {
   originalAmount: number;
   currency: MovementCurrency;
   categoryId: string | null;
+  dueDay: number | null;
 }
 
 export interface CreateFixedExpenseRequest {
@@ -44,6 +45,7 @@ export interface CreateFixedExpenseRequest {
   originalAmount: string;
   currency: MovementCurrency;
   categoryId?: string;
+  dueDay?: number | null;
 }
 
 export interface ApplyFixedExpenseRequest {

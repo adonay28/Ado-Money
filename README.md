@@ -17,7 +17,7 @@ Scaffold inicial creado y verificado el 2026-11-25, ampliado el mismo día con e
 - Menú superior horizontal de quincenas y popups separados para agregar ingresos y gastos.
 - Edición y eliminación de movimientos desde la tabla de la quincena.
 - Traslado de movimientos entre quincenas desde el selector del popup de edición.
-- Gastos fijos repetibles configurables desde un panel lateral.
+- Gastos fijos repetibles configurables desde un panel lateral, con día de vencimiento opcional del 1 al 31.
 - Asignación de un gasto fijo a la quincena visible arrastrándolo o pulsando «Agregar a planificación actual».
 - Tasa COP por la moneda extranjera capturada al asignar un gasto fijo en USD o EUR; no se guarda en la plantilla.
 - Protección contra asignar dos veces el mismo gasto fijo en una quincena.
@@ -50,7 +50,8 @@ La frecuencia automática de gastos fijos y la vista financiera completa con fil
 | Selector | Menú superior horizontal para consultar cualquier quincena creada |
 | Primer periodo | 2026-11-27 |
 | Inicio de periodo | Normalmente viernes |
-| Gastos fijos | Configurables en la app, incluida su frecuencia |
+| Gastos fijos | Configurables en la app, incluida su frecuencia. El vencimiento es un día fijo del mes, de 1 a 31, informativo: no genera gastos ni periodos |
+| Día de vencimiento | Opcional. Si el mes no tiene ese día (29, 30 o 31), la app muestra el último día de ese mes y el día guardado no cambia |
 | Deudas | Recordatorio persistido en SQLite con descripción, importe y moneda |
 | Ingresos | Registro manual desde la app |
 | Fecha del movimiento | Opcional; si se omite, el movimiento queda asociado a la quincena visible |
@@ -66,7 +67,7 @@ La app no consulta tipos de cambio externos ni crea periodos futuros automática
 4. Los totales y las planificaciones se expresan en COP.
 5. El primer periodo abarca 14 días desde el 2026-11-27.
 6. Cada planificación posterior debe ser creada manualmente por el usuario y asociada a la siguiente quincena.
-7. Los gastos fijos se configuran una vez en un panel lateral y se asignan manualmente a cada quincena arrastrándolos o con «Agregar a planificación actual». La frecuencia automática todavía no está implementada.
+7. Los gastos fijos se configuran una vez en un panel lateral y se asignan manualmente a cada quincena arrastrándolos o con «Agregar a planificación actual». La frecuencia automática todavía no está implementada. El día de vencimiento es informativo y no crea movimientos.
 8. La v1 se centra en ingresos manuales; no se asumen ingresos recurrentes hasta confirmarlos.
 9. Las deudas conservan importe y moneda originales; en USD o EUR capturan la tasa COP correspondiente al registrarlas y guardan el equivalente en COP con 2 decimales y redondeo `HALF_UP`.
 
@@ -132,6 +133,7 @@ FixedExpense
   originalAmount
   currency: COP | USD | EUR
   categoryId       # opcional
+  dueDay           # opcional; entero de 1 a 31
 
 Category
   id
@@ -152,7 +154,7 @@ Period
   endDate             # 14 días
 ```
 
-`Movement`, `FixedExpense`, `Category`, `Debt` y `Period` ya están implementados. Todos usan UUID como clave primaria y guardan `createdAt`, `updatedAt`, `version`, `deletedAt` y `lastOpId`; las referencias de `Movement` también usan UUID. `Movement` guarda `periodId` y su `date` es opcional. La precisión y el redondeo de `amountCop` están definidos: 2 decimales con `HALF_UP`. Al asignar un gasto fijo en moneda extranjera se pide la tasa del momento; la plantilla no almacena tasa. La frecuencia automática de gastos fijos sigue pendiente.
+`Movement`, `FixedExpense`, `Category`, `Debt` y `Period` ya están implementados. Todos usan UUID como clave primaria y guardan `createdAt`, `updatedAt`, `version`, `deletedAt` y `lastOpId`; las referencias de `Movement` también usan UUID. `Movement` guarda `periodId` y su `date` es opcional. La precisión y el redondeo de `amountCop` están definidos: 2 decimales con `HALF_UP`. Al asignar un gasto fijo en moneda extranjera se pide la tasa del momento; la plantilla no almacena tasa. El día de vencimiento se guarda tal cual; en un mes corto la interfaz muestra el último día de ese mes. La frecuencia automática de gastos fijos sigue pendiente.
 
 El host registra cada mutación en `sync_change_log` con un `seq` monotónico. Los borrados son lógicos para propagar tombstones. `sync_operations` hace idempotente cada `opId` recibido y `sync_devices` conserva únicamente hashes de los tokens permanentes. Las bases antiguas con IDs numéricos se reconstruyen antes de Hibernate, conservan referencias e importes y generan un respaldo `.pre-sync-*.db` junto a la base original.
 
@@ -170,8 +172,8 @@ El host registra cada mutación en `sync_change_log` con un `seq` monotónico. L
 - `POST /api/periods` — crea manualmente una quincena de 14 días desde una fecha de inicio.
 - `GET /api/plan?periodId=...` — devuelve ingresos, gastos, saldo y movimientos de esa quincena en COP.
 - `GET /api/fixed-expenses` → lista los gastos fijos repetibles.
-- `POST /api/fixed-expenses` — crea un gasto fijo con descripción, importe y moneda.
-- `PUT /api/fixed-expenses/{id}` — edita un gasto fijo.
+- `POST /api/fixed-expenses` — crea un gasto fijo con descripción, importe y moneda. `dueDay` es opcional y debe ser un entero de 1 a 31 o vacío.
+- `PUT /api/fixed-expenses/{id}` — edita un gasto fijo, incluido el día de vencimiento.
 - `DELETE /api/fixed-expenses/{id}` — marca un gasto fijo como eliminado; responde `204`.
 - `POST /api/fixed-expenses/{id}/apply` — asigna el gasto fijo a una quincena y crea un movimiento de gasto; exige tasa si la moneda no es COP y responde `409` si ya está asignado a esa quincena.
 - `GET /api/debts` → lista las deudas registradas.
@@ -228,6 +230,8 @@ Variables opcionales:
 Antes de actualizar la app, crea un respaldo con `./backup.sh backup` y anota el nombre del archivo. `backup.sh verify` y `restore` sin argumento usan el respaldo más antiguo, no el último.
 
 Hibernate usa `ddl-auto=validate`. La migración previa añade la tabla `categories` y la columna opcional `category_id` en `movements` y `fixed_expenses`, tanto si la base todavía tiene IDs numéricos como si ya pasó por la migración de sincronización. Si la base ya estaba migrada, el arranque guarda antes un respaldo `.pre-categories-<fecha UTC>.db` junto al archivo. Los registros conservan importe, moneda, tasa y equivalente en COP, y quedan «Sin categoría».
+
+La misma migración añade `due_day` en `fixed_expenses`. Los gastos fijos existentes quedan sin día de vencimiento y conservan importe y moneda. Si la base ya tenía el esquema de categorías, el arranque guarda antes un respaldo `.pre-due-day-<fecha UTC>.db`. Si el changelog ya tenía historial, se reemiten los gastos fijos para que los Android emparejados reciban `dueDay`.
 
 La lista inicial se crea una sola vez. La marca vive en `sync_settings` (`categories.seeded`), no en `PRAGMA user_version`. Los identificadores de esas seis categorías son deterministas, así que dos bases que aún no se han sincronizado no las duplican. Si el changelog ya tenía historial, la migración anota las categorías y vuelve a emitir los movimientos y gastos fijos para que los Android emparejados reciban `categoryId`.
 

@@ -61,7 +61,8 @@ public class SqliteSchemaMigration implements InitializingBean {
                 description varchar(255) not null,
                 original_amount numeric(38,18) not null,
                 currency varchar(10) not null check (currency in ('COP','USD','EUR')),
-                category_id TEXT
+                category_id TEXT,
+                due_day INTEGER
             )
             """;
 
@@ -177,10 +178,13 @@ public class SqliteSchemaMigration implements InitializingBean {
     private void migrate(Connection connection) throws SQLException {
         boolean backupRequired = DOMAIN_TABLES.stream().anyMatch(table -> needsMigration(connection, table));
         boolean categoryBackupRequired = !backupRequired && needsCategorySchema(connection);
+        boolean dueDayBackupRequired = !backupRequired && !categoryBackupRequired && needsDueDaySchema(connection);
         if (backupRequired) {
             backupDatabase(connection, "pre-sync");
         } else if (categoryBackupRequired) {
             backupDatabase(connection, "pre-categories");
+        } else if (dueDayBackupRequired) {
+            backupDatabase(connection, "pre-due-day");
         }
 
         boolean autoCommit = connection.getAutoCommit();
@@ -212,6 +216,7 @@ public class SqliteSchemaMigration implements InitializingBean {
             }
             addColumnIfMissing(connection, "movements", "category_id", "TEXT");
             addColumnIfMissing(connection, "fixed_expenses", "category_id", "TEXT");
+            addColumnIfMissing(connection, "fixed_expenses", "due_day", "INTEGER");
             connection.commit();
         } catch (SQLException exception) {
             connection.rollback();
@@ -357,6 +362,15 @@ public class SqliteSchemaMigration implements InitializingBean {
             return true;
         } catch (IllegalArgumentException exception) {
             return false;
+        }
+    }
+
+    private boolean needsDueDaySchema(Connection connection) {
+        try {
+            return tableSql(connection, "fixed_expenses") != null
+                    && !columns(connection, "fixed_expenses").contains("due_day");
+        } catch (SQLException exception) {
+            throw new IllegalStateException("No se pudo inspeccionar el esquema de vencimiento", exception);
         }
     }
 

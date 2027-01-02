@@ -947,6 +947,12 @@ main:focus {
   font-variant-numeric: tabular-nums;
 }
 
+.fixed-expense-due {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  font-weight: 550;
+}
+
 .fixed-expense-info .category {
   gap: 0.35rem;
   /* Aprovecha el aire del botón «⋮» para que quepan nombres largos. */

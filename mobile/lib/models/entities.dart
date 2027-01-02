@@ -7,6 +7,12 @@ int integerValue(Object? value, [int fallback = 0]) {
   return int.tryParse(value?.toString() ?? '') ?? fallback;
 }
 
+int? nullableInt(Object? value) {
+  if (value == null) return null;
+  if (value is int) return value;
+  return int.tryParse(value.toString());
+}
+
 final class Period {
   const Period({
     required this.id,
@@ -116,6 +122,7 @@ final class FixedExpense {
     required this.originalAmount,
     required this.currency,
     this.categoryId,
+    this.dueDay,
     this.createdAt,
     this.updatedAt,
     this.version = 0,
@@ -128,6 +135,7 @@ final class FixedExpense {
   final String originalAmount;
   final String currency;
   final String? categoryId;
+  final int? dueDay;
   final String? createdAt;
   final String? updatedAt;
   final int version;
@@ -140,6 +148,7 @@ final class FixedExpense {
     originalAmount: map['original_amount']! as String,
     currency: map['currency']! as String,
     categoryId: nullableText(map['category_id']),
+    dueDay: nullableInt(map['due_day']),
     createdAt: nullableText(map['created_at']),
     updatedAt: nullableText(map['updated_at']),
     version: integerValue(map['version']),

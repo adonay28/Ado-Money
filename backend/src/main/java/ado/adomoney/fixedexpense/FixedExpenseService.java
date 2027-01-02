@@ -59,6 +59,7 @@ public class FixedExpenseService {
                 request.originalAmount(),
                 request.currency());
         fixedExpense.assignCategory(request.categoryId());
+        fixedExpense.assignDueDay(request.dueDay());
 
         FixedExpense saved = repository.saveAndFlush(fixedExpense);
         changeLogService.recordLocal(SyncEntityTypes.FIXED_EXPENSE, saved, ChangeOperation.UPSERT);
@@ -76,6 +77,7 @@ public class FixedExpenseService {
                 request.originalAmount(),
                 request.currency());
         fixedExpense.assignCategory(request.categoryId());
+        fixedExpense.assignDueDay(request.dueDay());
         fixedExpense.markUpdated();
 
         FixedExpense saved = repository.saveAndFlush(fixedExpense);
@@ -153,6 +155,7 @@ public class FixedExpenseService {
                 fixedExpense.getDescription(),
                 fixedExpense.getOriginalAmount(),
                 fixedExpense.getCurrency(),
-                fixedExpense.getCategoryId());
+                fixedExpense.getCategoryId(),
+                fixedExpense.getDueDay());
     }
 }

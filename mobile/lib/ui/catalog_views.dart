@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../models/entities.dart';
 import '../services/money.dart';
 import '../state/app_controller.dart';
+import 'due_day.dart';
 import 'sync_status_card.dart';
 
 final class FixedExpensesView extends StatelessWidget {
@@ -38,7 +39,7 @@ final class FixedExpensesView extends StatelessWidget {
                 child: ListTile(
                   leading: const Icon(Icons.repeat),
                   title: Text(expense.description),
-                  subtitle: const Text('Gasto fijo'),
+                  subtitle: Text(formatDueDay(expense.dueDay) ?? 'Gasto fijo'),
                   trailing: Text(
                     Money.formatAmount(
                       expense.originalAmount,
