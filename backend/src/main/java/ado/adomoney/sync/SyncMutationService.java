@@ -274,6 +274,7 @@ public class SyncMutationService {
                         request.currency());
                 fixedExpense.assignCategory(validatedCategory(request.categoryId()));
                 fixedExpense.assignDueDay(request.dueDay());
+                fixedExpense.assignIcon(request.icon());
                 yield fixedExpense;
             }
             case SyncEntityTypes.DEBT -> {
@@ -330,6 +331,9 @@ public class SyncMutationService {
                         request.description().trim(), request.originalAmount(), request.currency());
                 fixedExpense.assignCategory(validatedCategory(request.categoryId()));
                 fixedExpense.assignDueDay(request.dueDay());
+                if (request.icon() != null) {
+                    fixedExpense.assignIcon(request.icon());
+                }
             }
             case SyncEntityTypes.DEBT -> {
                 CreateDebtRequest request = request(payload, CreateDebtRequest.class);

@@ -105,6 +105,9 @@ export const PawIcon = createIcon(
   <path d="M12 12.5c2.6 0 5 2.7 5 5 0 1.8-1.5 2.5-2.8 2.2a10 10 0 0 0-4.4 0C8.5 20 7 19.3 7 17.5c0-2.3 2.4-5 5-5ZM5 10.5v1.5M9.5 5.5V8M14.5 5.5V8M19 10.5v1.5" />,
 );
 export const DotsIcon = createIcon(<path strokeWidth="3" d="M5 12h.01M12 12h.01M19 12h.01" />);
+export const WifiIcon = createIcon(
+  <path d="M5 12.5a9.5 9.5 0 0 1 14 0M8 15.5a5.5 5.5 0 0 1 8 0M12 19h.01" />,
+);
 
 export function MoreIcon() {
   return (

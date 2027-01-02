@@ -1,5 +1,6 @@
 import { useState } from "react";
-import type { CategoryResponse, MovementResponse } from "../api";
+import type { CategoryResponse, FixedExpenseResponse, MovementResponse } from "../api";
+import { fixedExpenseIcon } from "../fixedExpenses/fixedExpenseIcons";
 import CategoryLabel from "../categories/CategoryLabel";
 import { formatCop, formatOriginal, formatRate } from "../format";
 import { formatDate } from "../periods/periodFormat";
@@ -38,6 +39,7 @@ interface MovementListProps {
   subtitle: string;
   movements: MovementResponse[];
   categories: CategoryResponse[] | null;
+  fixedExpenses: FixedExpenseResponse[] | null;
   /** Movimiento recién creado: la lista salta a su página y lo resalta. */
   recentId: string | null;
   onEdit: (movement: MovementResponse) => void;
@@ -49,6 +51,7 @@ export default function MovementList({
   subtitle,
   movements,
   categories,
+  fixedExpenses,
   recentId,
   onEdit,
   onMove,
@@ -129,6 +132,7 @@ export default function MovementList({
               {visible.map((movement) => (
                 <MovementRow
                   key={movement.id}
+                  fixedExpenses={fixedExpenses}
                   movement={movement}
                   categories={categories}
                   recent={movement.id === recentId}
@@ -188,7 +192,7 @@ export default function MovementList({
 }
 
 interface MovementRowProps
-  extends Pick<MovementListProps, "categories" | "onEdit" | "onMove" | "onDelete"> {
+  extends Pick<MovementListProps, "categories" | "fixedExpenses" | "onEdit" | "onMove" | "onDelete"> {
   movement: MovementResponse;
   recent: boolean;
 }
@@ -196,6 +200,7 @@ interface MovementRowProps
 function MovementRow({
   movement,
   categories,
+  fixedExpenses,
   recent,
   onEdit,
   onMove,
@@ -204,6 +209,9 @@ function MovementRow({
   const income = movement.type === "INCOME";
   const fixed = movement.fixedExpenseId !== null;
   const tone = income ? "income" : fixed ? "fixed" : "expense";
+  const template = fixed
+    ? fixedExpenses?.find((item) => item.id === movement.fixedExpenseId)
+    : undefined;
   // En COP el original solo aporta si se registró con más de 2 decimales.
   const showOriginal =
     movement.currency !== "COP" || movement.originalAmount !== movement.amountCop;
@@ -213,7 +221,13 @@ function MovementRow({
       <td className="cell-main">
         <div className="concept">
           <span className={`concept-icon ${tone}`}>
-            {income ? <IncomeIcon /> : fixed ? <RepeatIcon /> : <ExpenseIcon />}
+            {income ? (
+              <IncomeIcon />
+            ) : fixed ? (
+              template ? fixedExpenseIcon(template.icon).icon : <RepeatIcon />
+            ) : (
+              <ExpenseIcon />
+            )}
           </span>
           <span className="concept-name" title={movement.description}>
             {movement.description}

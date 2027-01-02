@@ -10,5 +10,6 @@ public record FixedExpenseResponse(
         BigDecimal originalAmount,
         MovementCurrency currency,
         String categoryId,
-        Integer dueDay) {
+        Integer dueDay,
+        FixedExpenseIcon icon) {
 }

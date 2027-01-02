@@ -26,5 +26,7 @@ public record CreateFixedExpenseRequest(
         @JsonDeserialize(using = StrictDueDayDeserializer.class)
         @Min(value = 1, message = "El día de vencimiento debe ser un entero de 1 a 31")
         @Max(value = 31, message = "El día de vencimiento debe ser un entero de 1 a 31")
-        Integer dueDay) {
+        Integer dueDay,
+
+        FixedExpenseIcon icon) {
 }

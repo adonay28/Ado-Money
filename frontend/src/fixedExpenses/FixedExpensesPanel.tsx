@@ -9,6 +9,7 @@ import { EmptyState, ErrorState, Skeleton } from "../ui/StateMessage";
 import type { Resource } from "../useResource";
 import FixedExpenseDialog from "./FixedExpenseDialog";
 import { formatDueDay } from "./dueDay";
+import { fixedExpenseIcon } from "./fixedExpenseIcons";
 
 interface FixedExpensesPanelProps {
   fixedExpenses: Resource<FixedExpenseResponse[]>;
@@ -102,9 +103,10 @@ export default function FixedExpensesPanel({
                 </span>
                 <span
                   className={`avatar avatar-${avatarTone(fixedExpense.id)}`}
+                  title={fixedExpenseIcon(fixedExpense.icon).label}
                   aria-hidden="true"
                 >
-                  {fixedExpense.description.trim().charAt(0).toUpperCase()}
+                  {fixedExpenseIcon(fixedExpense.icon).icon}
                 </span>
                 <div className="fixed-expense-info">
                   <strong title={fixedExpense.description}>{fixedExpense.description}</strong>
