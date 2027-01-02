@@ -21,7 +21,7 @@ final class AppDatabase {
     _database = await (factory ?? databaseFactory).openDatabase(
       path,
       options: OpenDatabaseOptions(
-        version: 3,
+        version: 4,
         onCreate: (db, version) async {
           await db.execute('''
             CREATE TABLE periods (
@@ -66,6 +66,7 @@ final class AppDatabase {
               currency TEXT NOT NULL,
               category_id TEXT,
               due_day INTEGER,
+              icon TEXT NOT NULL DEFAULT 'REPEAT',
               created_at TEXT,
               updated_at TEXT,
               version INTEGER NOT NULL DEFAULT 0,
@@ -146,6 +147,11 @@ final class AppDatabase {
           if (oldVersion < 3) {
             await db.execute(
               'ALTER TABLE fixed_expenses ADD COLUMN due_day INTEGER',
+            );
+          }
+          if (oldVersion < 4) {
+            await db.execute(
+              "ALTER TABLE fixed_expenses ADD COLUMN icon TEXT NOT NULL DEFAULT 'REPEAT'",
             );
           }
         },
@@ -462,6 +468,7 @@ final class AppDatabase {
           'currency': _requiredText(payload, 'currency'),
           'category_id': nullableText(payload['categoryId']),
           'due_day': nullableInt(payload['dueDay']),
+          'icon': nullableText(payload['icon']) ?? 'REPEAT',
         }, conflictAlgorithm: ConflictAlgorithm.replace);
         break;
       case 'category':

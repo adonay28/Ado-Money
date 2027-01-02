@@ -127,6 +127,7 @@ void main() {
                 'currency': 'COP',
                 'categoryId': null,
                 'dueDay': 31,
+                'icon': 'HOME',
               },
             ),
           ],
@@ -138,8 +139,40 @@ void main() {
       final expenses = await database.fixedExpenses();
       expect(expenses, hasLength(1));
       expect(expenses.single.dueDay, 31);
+      expect(expenses.single.icon, 'HOME');
       expect(expenses.single.originalAmount, '1450000');
       expect(expenses.single.currency, 'COP');
+    });
+
+    test('an older fixed expense change keeps the default icon', () async {
+      await database.applyChangePage(
+        ChangePage(
+          changes: [
+            SyncChange(
+              seq: 1,
+              entity: 'fixedExpense',
+              entityId: 'fixed-1',
+              opType: 'UPSERT',
+              createdAt: '2026-12-23T12:00:00.000Z',
+              payload: {
+                ...metadata('fixed-1'),
+                'description': 'Internet',
+                'originalAmount': '30',
+                'currency': 'USD',
+                'categoryId': null,
+                'dueDay': null,
+              },
+            ),
+          ],
+          nextSeq: 1,
+          hasMore: false,
+        ),
+      );
+
+      final expenses = await database.fixedExpenses();
+      expect(expenses.single.icon, 'REPEAT');
+      expect(expenses.single.originalAmount, '30');
+      expect(expenses.single.currency, 'USD');
     });
 
     test('stores a category change and keeps the cursor', () async {

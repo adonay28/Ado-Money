@@ -50,6 +50,7 @@ public class SyncSnapshotMapper {
                 snapshot.put("currency", fixedExpense.getCurrency().name());
                 snapshot.put("categoryId", fixedExpense.getCategoryId());
                 snapshot.put("dueDay", fixedExpense.getDueDay());
+                snapshot.put("icon", fixedExpense.getIcon().name());
             }
             case SyncEntityTypes.DEBT -> {
                 Debt debt = (Debt) entity;

@@ -62,7 +62,8 @@ public class SqliteSchemaMigration implements InitializingBean {
                 original_amount numeric(38,18) not null,
                 currency varchar(10) not null check (currency in ('COP','USD','EUR')),
                 category_id TEXT,
-                due_day INTEGER
+                due_day INTEGER,
+                icon varchar(20) not null
             )
             """;
 
@@ -179,12 +180,16 @@ public class SqliteSchemaMigration implements InitializingBean {
         boolean backupRequired = DOMAIN_TABLES.stream().anyMatch(table -> needsMigration(connection, table));
         boolean categoryBackupRequired = !backupRequired && needsCategorySchema(connection);
         boolean dueDayBackupRequired = !backupRequired && !categoryBackupRequired && needsDueDaySchema(connection);
+        boolean iconBackupRequired = !backupRequired && !categoryBackupRequired && !dueDayBackupRequired
+                && needsIconSchema(connection);
         if (backupRequired) {
             backupDatabase(connection, "pre-sync");
         } else if (categoryBackupRequired) {
             backupDatabase(connection, "pre-categories");
         } else if (dueDayBackupRequired) {
             backupDatabase(connection, "pre-due-day");
+        } else if (iconBackupRequired) {
+            backupDatabase(connection, "pre-fixed-expense-icon");
         }
 
         boolean autoCommit = connection.getAutoCommit();
@@ -217,6 +222,8 @@ public class SqliteSchemaMigration implements InitializingBean {
             addColumnIfMissing(connection, "movements", "category_id", "TEXT");
             addColumnIfMissing(connection, "fixed_expenses", "category_id", "TEXT");
             addColumnIfMissing(connection, "fixed_expenses", "due_day", "INTEGER");
+            addIconColumnIfMissing(connection);
+            fillMissingIcons(connection);
             connection.commit();
         } catch (SQLException exception) {
             connection.rollback();
@@ -274,6 +281,11 @@ public class SqliteSchemaMigration implements InitializingBean {
                                 oldColumns.contains(column) ? rows.getString(column) : null);
                         case "last_op_id" -> insert.setString(parameter++,
                                 oldColumns.contains(column) ? rows.getString(column) : migrationOperation(table, oldId));
+                        case "icon" -> insert.setString(parameter++,
+                                oldColumns.contains(column) && rows.getString(column) != null
+                                        && !rows.getString(column).isBlank()
+                                        ? rows.getString(column)
+                                        : "REPEAT");
                         default -> insert.setString(parameter++,
                                 oldColumns.contains(column) ? rows.getString(column) : null);
                     }
@@ -365,6 +377,15 @@ public class SqliteSchemaMigration implements InitializingBean {
         }
     }
 
+    private boolean needsIconSchema(Connection connection) {
+        try {
+            return tableSql(connection, "fixed_expenses") != null
+                    && !columns(connection, "fixed_expenses").contains("icon");
+        } catch (SQLException exception) {
+            throw new IllegalStateException("No se pudo inspeccionar el esquema de iconos", exception);
+        }
+    }
+
     private boolean needsDueDaySchema(Connection connection) {
         try {
             return tableSql(connection, "fixed_expenses") != null
@@ -385,6 +406,30 @@ public class SqliteSchemaMigration implements InitializingBean {
                     && !columns(connection, "fixed_expenses").contains("category_id");
         } catch (SQLException exception) {
             throw new IllegalStateException("No se pudo inspeccionar el esquema de categorías", exception);
+        }
+    }
+
+    private void addIconColumnIfMissing(Connection connection) throws SQLException {
+        if (tableSql(connection, "fixed_expenses") == null
+                || columns(connection, "fixed_expenses").contains("icon")) {
+            return;
+        }
+        try (Statement statement = connection.createStatement()) {
+            // SQLite exige un DEFAULT al añadir una columna NOT NULL.
+            statement.execute(
+                    "ALTER TABLE \"fixed_expenses\" ADD COLUMN \"icon\" varchar(20) NOT NULL DEFAULT 'REPEAT'");
+        }
+        log.info("Columna 'fixed_expenses.icon' añadida");
+    }
+
+    private void fillMissingIcons(Connection connection) throws SQLException {
+        if (tableSql(connection, "fixed_expenses") == null
+                || !columns(connection, "fixed_expenses").contains("icon")) {
+            return;
+        }
+        try (Statement statement = connection.createStatement()) {
+            statement.executeUpdate(
+                    "UPDATE \"fixed_expenses\" SET \"icon\" = 'REPEAT' WHERE \"icon\" IS NULL OR trim(\"icon\") = ''");
         }
     }
 

@@ -218,6 +218,7 @@ export default function PlanView({
           subtitle={formatPeriodRangeWithYear(plan)}
           movements={plan.movements}
           categories={categories.data}
+          fixedExpenses={fixedExpenses.data}
           recentId={recentId}
           onEdit={(movement) => setDialog({ type: movement.type, movement })}
           onMove={

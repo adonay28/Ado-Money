@@ -68,7 +68,7 @@ Valores temporales del scaffold que no son decisiones de negocio:
 - Entidad `Period`, repositorio, DTOs y servicio de creación manual de quincenas de 14 días.
 - `GET/POST /api/periods` y `GET /api/periods/initial`.
 - `GET /api/plan?periodId=...` con ingresos, gastos y saldo en COP.
-- Entidad `FixedExpense`, repositorio, DTOs y servicio de gastos fijos repetibles. `dueDay` es opcional, entero de 1 a 31 o vacío. La migración añade `due_day` sin cambiar importes ni monedas.
+- Entidad `FixedExpense`, repositorio, DTOs y servicio de gastos fijos repetibles. `dueDay` es opcional, entero de 1 a 31 o vacío. `icon` lo elige el usuario, es independiente de la categoría y se guarda como texto validado con `FixedExpenseIcon`. Si se omite al crear, queda `REPEAT`. La migración añade `due_day` e `icon` sin cambiar importes ni monedas.
 - `GET/POST /api/fixed-expenses`, `PUT/DELETE /api/fixed-expenses/{id}` y `POST /api/fixed-expenses/{id}/apply`.
 - La asignación crea un movimiento de gasto con `fixedExpenseId`; evita duplicados en la misma quincena y exige tasa cuando la plantilla es USD o EUR.
 - Manejo de errores de validación con respuestas 400, quincena, gasto fijo o deuda inexistente con 404 y gasto fijo ya asignado con 409.
@@ -101,7 +101,7 @@ Valores temporales del scaffold que no son decisiones de negocio:
 - Selector de quincena en el popup para trasladar un movimiento entre planificaciones.
 - Lista de movimientos de la quincena con acciones de editar y eliminar; la eliminación pide confirmación en un popup con el estilo de la app.
 - Confirmaciones de eliminación con un diálogo reutilizable, sin usar los `confirm` nativos del navegador.
-- Panel lateral de gastos fijos repetibles con alta, edición y eliminación. El día de vencimiento se muestra en la tarjeta; en un mes corto se ve el último día de ese mes.
+- Panel lateral de gastos fijos repetibles con alta, edición y eliminación. Cada tarjeta muestra el icono elegido en lugar de la inicial. El día de vencimiento se muestra en la tarjeta; en un mes corto se ve el último día de ese mes.
 - Acciones de editar y eliminar con iconos y etiquetas accesibles.
 - Asignación a la quincena visible arrastrando la tarjeta al panel de planificación o pulsando «Agregar a planificación actual».
 - Botón «Agregar a planificación actual» deshabilitado cuando el gasto fijo ya está en la quincena visible.
@@ -111,6 +111,7 @@ Valores temporales del scaffold que no son decisiones de negocio:
 - Menú de secciones para alternar entre planificación, deudas, categorías y sincronización.
 - Pantalla de categorías con alta, edición, eliminación y selector de icono. Antes de eliminar muestra cuántos registros quedarán «Sin categoría».
 - Selector de categoría en los popups de movimiento y gasto fijo, columna Categoría con icono en la tabla y categoría en las tarjetas de gastos fijos.
+- Selector de icono al crear y editar un gasto fijo. El movimiento asignado muestra ese icono mientras la plantilla exista.
 - Pantalla de deudas con alta, edición, eliminación, tasa condicional para moneda extranjera y total en COP.
 - IDs UUID como strings en TypeScript, incluidos drag-and-drop y referencias de gastos fijos.
 - Sección «Sincronización» con QR, direcciones LAN, mDNS, dispositivos, última actividad/sincronización, outbox, cursor y revocación.
@@ -118,7 +119,7 @@ Valores temporales del scaffold que no son decisiones de negocio:
 
 ### Android Flutter
 
-- Proyecto `mobile/` con réplicas SQLite de periodos, movimientos, gastos fijos, deudas y categorías. La base local sube a la versión 3 para añadir `due_day` en `fixed_expenses`.
+- Proyecto `mobile/` con réplicas SQLite de periodos, movimientos, gastos fijos, deudas y categorías. La base local sube a la versión 4 para añadir `icon` en `fixed_expenses`. Un cambio anterior sin icono queda con `REPEAT`.
 - `outbox_queue(op_id, entity, op_type, payload, client_ts, status, last_error)` y `sync_state`.
 - Alta de gasto y outbox en una sola transacción; UUID/opId estables, importes decimales como strings y cálculo offline con `Decimal`.
 - Sync al abrir y manual: push primero, ACK/retry idempotente, pull paginado y cursor transaccional, heartbeat cada 30 segundos en foreground.

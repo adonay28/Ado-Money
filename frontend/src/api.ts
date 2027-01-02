@@ -31,6 +31,26 @@ export interface MovementResponse {
   categoryId: string | null;
 }
 
+export type FixedExpenseIconName =
+  | "REPEAT"
+  | "HOME"
+  | "SERVICES"
+  | "INTERNET"
+  | "PHONE"
+  | "WORK"
+  | "FOOD"
+  | "TRANSPORT"
+  | "ENTERTAINMENT"
+  | "HEALTH"
+  | "EDUCATION"
+  | "SHOPPING"
+  | "TRAVEL"
+  | "GIFT"
+  | "PET"
+  | "SAVINGS"
+  | "TAG"
+  | "OTHER";
+
 export interface FixedExpenseResponse {
   id: string;
   description: string;
@@ -38,6 +58,7 @@ export interface FixedExpenseResponse {
   currency: MovementCurrency;
   categoryId: string | null;
   dueDay: number | null;
+  icon: FixedExpenseIconName;
 }
 
 export interface CreateFixedExpenseRequest {
@@ -46,6 +67,7 @@ export interface CreateFixedExpenseRequest {
   currency: MovementCurrency;
   categoryId?: string;
   dueDay?: number | null;
+  icon?: FixedExpenseIconName;
 }
 
 export interface ApplyFixedExpenseRequest {

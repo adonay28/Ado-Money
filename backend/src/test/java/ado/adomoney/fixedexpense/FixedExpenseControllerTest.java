@@ -68,7 +68,8 @@ class FixedExpenseControllerTest {
                 .andExpect(jsonPath("$.description").value("Arriendo"))
                 .andExpect(jsonPath("$.originalAmount").value(1500000))
                 .andExpect(jsonPath("$.currency").value("COP"))
-                .andExpect(jsonPath("$.dueDay").value(nullValue()));
+                .andExpect(jsonPath("$.dueDay").value(nullValue()))
+                .andExpect(jsonPath("$.icon").value("REPEAT"));
 
         mockMvc.perform(post("/api/fixed-expenses")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -189,6 +190,65 @@ class FixedExpenseControllerTest {
                                 """))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.details[*]", hasItem(containsString("vencimiento"))));
+    }
+
+    @Test
+    void savesAndUpdatesChosenIconIndependentlyOfCategory() throws Exception {
+        Map<String, Object> created = payload("Arriendo", "1500000", "COP");
+        created.put("icon", "HOME");
+        created.put("dueDay", 5);
+
+        String response = mockMvc.perform(post("/api/fixed-expenses")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(created)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.icon").value("HOME"))
+                .andExpect(jsonPath("$.categoryId").value(nullValue()))
+                .andExpect(jsonPath("$.dueDay").value(5))
+                .andExpect(jsonPath("$.originalAmount").value(1500000))
+                .andExpect(jsonPath("$.currency").value("COP"))
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        String id = objectMapper.readTree(response).get("id").asText();
+
+        Map<String, Object> updated = payload("Arriendo", "1500000", "COP");
+        updated.put("icon", "INTERNET");
+        updated.put("dueDay", 5);
+        mockMvc.perform(put("/api/fixed-expenses/" + id)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(updated)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.icon").value("INTERNET"))
+                .andExpect(jsonPath("$.dueDay").value(5))
+                .andExpect(jsonPath("$.originalAmount").value(1500000))
+                .andExpect(jsonPath("$.currency").value("COP"));
+    }
+
+    @Test
+    void omittedIconKeepsTheDefaultAlreadyUsedInTheInterface() throws Exception {
+        mockMvc.perform(post("/api/fixed-expenses")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(payload("Internet", "30", "USD"))))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.icon").value("REPEAT"))
+                .andExpect(jsonPath("$.originalAmount").value(30))
+                .andExpect(jsonPath("$.currency").value("USD"));
+    }
+
+    @Test
+    void rejectsUnknownIcon() throws Exception {
+        Map<String, Object> body = payload("Arriendo", "10", "COP");
+        body.put("icon", "DESCONOCIDO");
+
+        mockMvc.perform(post("/api/fixed-expenses")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(body)))
+                .andExpect(status().isBadRequest());
+
+        mockMvc.perform(get("/api/fixed-expenses"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
     }
 
     @Test

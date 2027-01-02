@@ -4,15 +4,18 @@ import {
   updateFixedExpense,
   type CategoryResponse,
   type CreateFixedExpenseRequest,
+  type FixedExpenseIconName,
   type FixedExpenseResponse,
 } from "../api";
 import CategoryField from "../categories/CategoryField";
 import { parseAmountInput, toAmountInput } from "../format";
 import { parseDueDayInput } from "./dueDay";
-import { RepeatIcon } from "../ui/icons";
+import { defaultFixedExpenseIcon, fixedExpenseIcon, fixedExpenseIcons } from "./fixedExpenseIcons";
 import Modal, { ModalActions } from "../ui/Modal";
 import MoneyFields, { type MoneyValue } from "../ui/MoneyFields";
 import type { Resource } from "../useResource";
+
+const iconNames = Object.keys(fixedExpenseIcons) as FixedExpenseIconName[];
 
 interface FixedExpenseDialogProps {
   fixedExpense?: FixedExpenseResponse;
@@ -32,6 +35,7 @@ export default function FixedExpenseDialog({
   const [dueDay, setDueDay] = useState(
     fixedExpense?.dueDay === null || fixedExpense?.dueDay === undefined ? "" : String(fixedExpense.dueDay),
   );
+  const [icon, setIcon] = useState<FixedExpenseIconName>(fixedExpense?.icon ?? defaultFixedExpenseIcon);
   const [money, setMoney] = useState<MoneyValue>({
     amount: toAmountInput(fixedExpense?.originalAmount),
     currency: fixedExpense?.currency ?? "COP",
@@ -58,6 +62,7 @@ export default function FixedExpenseDialog({
       currency: money.currency,
       categoryId: categories.data ? categoryId || undefined : fixedExpense?.categoryId ?? undefined,
       dueDay: parsedDueDay,
+      icon,
     };
 
     const save = fixedExpense
@@ -83,7 +88,7 @@ export default function FixedExpenseDialog({
     <Modal
       title={fixedExpense ? "Editar gasto fijo" : "Agregar gasto fijo"}
       description="Guárdalo una vez y asígnalo a cada quincena cuando corresponda."
-      icon={<RepeatIcon />}
+      icon={fixedExpenseIcon(icon).icon}
       tone="expense"
       busy={submitting}
       onClose={onClose}
@@ -104,6 +109,24 @@ export default function FixedExpenseDialog({
             />
           </div>
           <CategoryField categories={categories} value={categoryId} onChange={setCategoryId} />
+          <fieldset className="field field-full">
+            <legend>Icono</legend>
+            <div className="icon-options">
+              {iconNames.map((option) => (
+                <label key={option} title={fixedExpenseIcons[option].label}>
+                  <input
+                    type="radio"
+                    name="fixed-expense-icon"
+                    value={option}
+                    aria-label={fixedExpenseIcons[option].label}
+                    checked={option === icon}
+                    onChange={() => setIcon(option)}
+                  />
+                  <span>{fixedExpenseIcons[option].icon}</span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
           <div className="field field-full">
             <label htmlFor="fixed-expense-due-day">Día de vencimiento (opcional)</label>
             <input

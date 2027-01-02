@@ -17,7 +17,7 @@ Scaffold inicial creado y verificado el 2026-11-25, ampliado el mismo día con e
 - Menú superior horizontal de quincenas y popups separados para agregar ingresos y gastos.
 - Edición y eliminación de movimientos desde la tabla de la quincena.
 - Traslado de movimientos entre quincenas desde el selector del popup de edición.
-- Gastos fijos repetibles configurables desde un panel lateral, con día de vencimiento opcional del 1 al 31.
+- Gastos fijos repetibles configurables desde un panel lateral, con día de vencimiento opcional del 1 al 31 e icono elegido por el usuario, independiente de la categoría.
 - Asignación de un gasto fijo a la quincena visible arrastrándolo o pulsando «Agregar a planificación actual».
 - Tasa COP por la moneda extranjera capturada al asignar un gasto fijo en USD o EUR; no se guarda en la plantilla.
 - Protección contra asignar dos veces el mismo gasto fijo en una quincena.
@@ -134,6 +134,7 @@ FixedExpense
   currency: COP | USD | EUR
   categoryId       # opcional
   dueDay           # opcional; entero de 1 a 31
+  icon             # elegido por el usuario; independiente de la categoría
 
 Category
   id
@@ -154,7 +155,7 @@ Period
   endDate             # 14 días
 ```
 
-`Movement`, `FixedExpense`, `Category`, `Debt` y `Period` ya están implementados. Todos usan UUID como clave primaria y guardan `createdAt`, `updatedAt`, `version`, `deletedAt` y `lastOpId`; las referencias de `Movement` también usan UUID. `Movement` guarda `periodId` y su `date` es opcional. La precisión y el redondeo de `amountCop` están definidos: 2 decimales con `HALF_UP`. Al asignar un gasto fijo en moneda extranjera se pide la tasa del momento; la plantilla no almacena tasa. El día de vencimiento se guarda tal cual; en un mes corto la interfaz muestra el último día de ese mes. La frecuencia automática de gastos fijos sigue pendiente.
+`Movement`, `FixedExpense`, `Category`, `Debt` y `Period` ya están implementados. Todos usan UUID como clave primaria y guardan `createdAt`, `updatedAt`, `version`, `deletedAt` y `lastOpId`; las referencias de `Movement` también usan UUID. `Movement` guarda `periodId` y su `date` es opcional. La precisión y el redondeo de `amountCop` están definidos: 2 decimales con `HALF_UP`. Al asignar un gasto fijo en moneda extranjera se pide la tasa del momento; la plantilla no almacena tasa. El día de vencimiento se guarda tal cual; en un mes corto la interfaz muestra el último día de ese mes. El icono del gasto fijo lo elige el usuario y no depende de la categoría; si no se indica, queda `REPEAT`, el icono de repetición que ya usaba la interfaz. La frecuencia automática de gastos fijos sigue pendiente.
 
 El host registra cada mutación en `sync_change_log` con un `seq` monotónico. Los borrados son lógicos para propagar tombstones. `sync_operations` hace idempotente cada `opId` recibido y `sync_devices` conserva únicamente hashes de los tokens permanentes. Las bases antiguas con IDs numéricos se reconstruyen antes de Hibernate, conservan referencias e importes y generan un respaldo `.pre-sync-*.db` junto a la base original.
 
@@ -172,8 +173,8 @@ El host registra cada mutación en `sync_change_log` con un `seq` monotónico. L
 - `POST /api/periods` — crea manualmente una quincena de 14 días desde una fecha de inicio.
 - `GET /api/plan?periodId=...` — devuelve ingresos, gastos, saldo y movimientos de esa quincena en COP.
 - `GET /api/fixed-expenses` → lista los gastos fijos repetibles.
-- `POST /api/fixed-expenses` — crea un gasto fijo con descripción, importe y moneda. `dueDay` es opcional y debe ser un entero de 1 a 31 o vacío.
-- `PUT /api/fixed-expenses/{id}` — edita un gasto fijo, incluido el día de vencimiento.
+- `POST /api/fixed-expenses` — crea un gasto fijo con descripción, importe y moneda. `dueDay` es opcional y debe ser un entero de 1 a 31 o vacío. `icon` es opcional; si se omite queda `REPEAT`.
+- `PUT /api/fixed-expenses/{id}` — edita un gasto fijo, incluidos el día de vencimiento y el icono. Si se omite `icon`, se conserva el icono ya guardado.
 - `DELETE /api/fixed-expenses/{id}` — marca un gasto fijo como eliminado; responde `204`.
 - `POST /api/fixed-expenses/{id}/apply` — asigna el gasto fijo a una quincena y crea un movimiento de gasto; exige tasa si la moneda no es COP y responde `409` si ya está asignado a esa quincena.
 - `GET /api/debts` → lista las deudas registradas.
@@ -232,6 +233,8 @@ Antes de actualizar la app, crea un respaldo con `./backup.sh backup` y anota el
 Hibernate usa `ddl-auto=validate`. La migración previa añade la tabla `categories` y la columna opcional `category_id` en `movements` y `fixed_expenses`, tanto si la base todavía tiene IDs numéricos como si ya pasó por la migración de sincronización. Si la base ya estaba migrada, el arranque guarda antes un respaldo `.pre-categories-<fecha UTC>.db` junto al archivo. Los registros conservan importe, moneda, tasa y equivalente en COP, y quedan «Sin categoría».
 
 La misma migración añade `due_day` en `fixed_expenses`. Los gastos fijos existentes quedan sin día de vencimiento y conservan importe y moneda. Si la base ya tenía el esquema de categorías, el arranque guarda antes un respaldo `.pre-due-day-<fecha UTC>.db`. Si el changelog ya tenía historial, se reemiten los gastos fijos para que los Android emparejados reciban `dueDay`.
+
+La migración también añade `icon` en `fixed_expenses`. Los gastos fijos existentes quedan con `REPEAT` y conservan importe, moneda, categoría y día de vencimiento. Si la base ya tenía el día de vencimiento, el arranque guarda antes un respaldo `.pre-fixed-expense-icon-<fecha UTC>.db`. Si el changelog ya tenía historial, se reemiten los gastos fijos para que los Android emparejados reciban `icon`.
 
 La lista inicial se crea una sola vez. La marca vive en `sync_settings` (`categories.seeded`), no en `PRAGMA user_version`. Los identificadores de esas seis categorías son deterministas, así que dos bases que aún no se han sincronizado no las duplican. Si el changelog ya tenía historial, la migración anota las categorías y vuelve a emitir los movimientos y gastos fijos para que los Android emparejados reciban `categoryId`.
 
@@ -296,6 +299,8 @@ Resultado verificado el 2026-12-31:
 - Arranque real con SQLite y `ddl-auto=validate`, `GET /api/health` y flujo HTTP de sincronización verificados.
 
 Los tests usan SQLite en memoria o archivos temporales y no deben tocar la base de datos real del usuario.
+
+Comprobación de los iconos de gastos fijos: 94 tests de backend en verde, `npm run build` y `npm run lint` correctos, `flutter analyze` sin avisos y 28 pruebas de Flutter en verde.
 
 ## Hoja de ruta
 
