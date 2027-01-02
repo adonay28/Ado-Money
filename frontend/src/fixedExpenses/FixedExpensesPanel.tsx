@@ -8,6 +8,7 @@ import { CheckIcon, GripIcon, PencilIcon, PlusIcon, RepeatIcon, TrashIcon } from
 import { EmptyState, ErrorState, Skeleton } from "../ui/StateMessage";
 import type { Resource } from "../useResource";
 import FixedExpenseDialog from "./FixedExpenseDialog";
+import { formatDueDay } from "./dueDay";
 
 interface FixedExpensesPanelProps {
   fixedExpenses: Resource<FixedExpenseResponse[]>;
@@ -110,6 +111,18 @@ export default function FixedExpensesPanel({
                   <span className="fixed-expense-amount">
                     {formatOriginal(fixedExpense.originalAmount, fixedExpense.currency)}
                   </span>
+                  {formatDueDay(fixedExpense.dueDay) && (
+                    <span
+                      className="fixed-expense-due"
+                      title={
+                        fixedExpense.dueDay !== null
+                          ? `Día guardado: ${fixedExpense.dueDay}`
+                          : undefined
+                      }
+                    >
+                      {formatDueDay(fixedExpense.dueDay)}
+                    </span>
+                  )}
                   {fixedExpense.categoryId !== null && (
                     <CategoryLabel
                       categoryId={fixedExpense.categoryId}

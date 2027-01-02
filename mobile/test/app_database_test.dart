@@ -110,6 +110,38 @@ void main() {
       },
     );
 
+    test('stores a fixed expense due day from a change page', () async {
+      await database.applyChangePage(
+        ChangePage(
+          changes: [
+            SyncChange(
+              seq: 1,
+              entity: 'fixedExpense',
+              entityId: 'fixed-1',
+              opType: 'UPSERT',
+              createdAt: '2026-12-23T12:00:00.000Z',
+              payload: {
+                ...metadata('fixed-1'),
+                'description': 'Arriendo',
+                'originalAmount': '1450000',
+                'currency': 'COP',
+                'categoryId': null,
+                'dueDay': 31,
+              },
+            ),
+          ],
+          nextSeq: 1,
+          hasMore: false,
+        ),
+      );
+
+      final expenses = await database.fixedExpenses();
+      expect(expenses, hasLength(1));
+      expect(expenses.single.dueDay, 31);
+      expect(expenses.single.originalAmount, '1450000');
+      expect(expenses.single.currency, 'COP');
+    });
+
     test('stores a category change and keeps the cursor', () async {
       await database.applyChangePage(
         ChangePage(

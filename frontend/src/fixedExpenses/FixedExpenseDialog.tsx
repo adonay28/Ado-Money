@@ -8,6 +8,7 @@ import {
 } from "../api";
 import CategoryField from "../categories/CategoryField";
 import { parseAmountInput, toAmountInput } from "../format";
+import { parseDueDayInput } from "./dueDay";
 import { RepeatIcon } from "../ui/icons";
 import Modal, { ModalActions } from "../ui/Modal";
 import MoneyFields, { type MoneyValue } from "../ui/MoneyFields";
@@ -28,6 +29,9 @@ export default function FixedExpenseDialog({
 }: FixedExpenseDialogProps) {
   const [description, setDescription] = useState(fixedExpense?.description ?? "");
   const [categoryId, setCategoryId] = useState(String(fixedExpense?.categoryId ?? ""));
+  const [dueDay, setDueDay] = useState(
+    fixedExpense?.dueDay === null || fixedExpense?.dueDay === undefined ? "" : String(fixedExpense.dueDay),
+  );
   const [money, setMoney] = useState<MoneyValue>({
     amount: toAmountInput(fixedExpense?.originalAmount),
     currency: fixedExpense?.currency ?? "COP",
@@ -39,6 +43,13 @@ export default function FixedExpenseDialog({
   function handleSubmit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault();
     setError("");
+
+    const parsedDueDay = parseDueDayInput(dueDay);
+    if (typeof parsedDueDay === "string") {
+      setError(parsedDueDay);
+      return;
+    }
+
     setSubmitting(true);
 
     const payload: CreateFixedExpenseRequest = {
@@ -46,6 +57,7 @@ export default function FixedExpenseDialog({
       originalAmount: parseAmountInput(money.amount),
       currency: money.currency,
       categoryId: categories.data ? categoryId || undefined : fixedExpense?.categoryId ?? undefined,
+      dueDay: parsedDueDay,
     };
 
     const save = fixedExpense
@@ -92,6 +104,21 @@ export default function FixedExpenseDialog({
             />
           </div>
           <CategoryField categories={categories} value={categoryId} onChange={setCategoryId} />
+          <div className="field field-full">
+            <label htmlFor="fixed-expense-due-day">Día de vencimiento (opcional)</label>
+            <input
+              id="fixed-expense-due-day"
+              type="text"
+              inputMode="numeric"
+              autoComplete="off"
+              placeholder="1 a 31"
+              value={dueDay}
+              onChange={(event) => setDueDay(event.target.value)}
+            />
+            <p className="field-hint">
+              Día fijo del mes. Si el mes no tiene ese día, se muestra el último día de ese mes.
+            </p>
+          </div>
           <MoneyFields value={money} onChange={setMoney} withRate={false} />
         </div>
 

@@ -29,6 +29,7 @@ El código vive fuera de la bóveda. La app no debe leer ni escribir notas de Ob
 | Primer periodo | 2026-11-27 |
 | Inicio de periodo | Normalmente viernes |
 | Gastos fijos | Se configuran en la app, incluida su frecuencia |
+| Vencimiento de gastos fijos | Confirmado: día fijo del mes, de 1 a 31, informativo. No genera gastos ni periodos. Si el mes no tiene ese día, la app muestra el último día de ese mes y el día guardado no cambia |
 | Deudas | Confirmado el 2026-11-27: se guardan en SQLite desde una pantalla propia con descripción, importe y moneda; la tasa COP correspondiente se captura al registrar la deuda |
 | Ingresos | Registro manual desde la app |
 | Sincronización | Local-first y LAN-only, confirmada el 2026-12-23: SQLite del escritorio autoritativo, Flutter Android con SQLite/outbox, QR, mDNS y sin base en la nube |
@@ -67,7 +68,7 @@ Valores temporales del scaffold que no son decisiones de negocio:
 - Entidad `Period`, repositorio, DTOs y servicio de creación manual de quincenas de 14 días.
 - `GET/POST /api/periods` y `GET /api/periods/initial`.
 - `GET /api/plan?periodId=...` con ingresos, gastos y saldo en COP.
-- Entidad `FixedExpense`, repositorio, DTOs y servicio de gastos fijos repetibles.
+- Entidad `FixedExpense`, repositorio, DTOs y servicio de gastos fijos repetibles. `dueDay` es opcional, entero de 1 a 31 o vacío. La migración añade `due_day` sin cambiar importes ni monedas.
 - `GET/POST /api/fixed-expenses`, `PUT/DELETE /api/fixed-expenses/{id}` y `POST /api/fixed-expenses/{id}/apply`.
 - La asignación crea un movimiento de gasto con `fixedExpenseId`; evita duplicados en la misma quincena y exige tasa cuando la plantilla es USD o EUR.
 - Manejo de errores de validación con respuestas 400, quincena, gasto fijo o deuda inexistente con 404 y gasto fijo ya asignado con 409.
@@ -100,7 +101,7 @@ Valores temporales del scaffold que no son decisiones de negocio:
 - Selector de quincena en el popup para trasladar un movimiento entre planificaciones.
 - Lista de movimientos de la quincena con acciones de editar y eliminar; la eliminación pide confirmación en un popup con el estilo de la app.
 - Confirmaciones de eliminación con un diálogo reutilizable, sin usar los `confirm` nativos del navegador.
-- Panel lateral de gastos fijos repetibles con alta, edición y eliminación.
+- Panel lateral de gastos fijos repetibles con alta, edición y eliminación. El día de vencimiento se muestra en la tarjeta; en un mes corto se ve el último día de ese mes.
 - Acciones de editar y eliminar con iconos y etiquetas accesibles.
 - Asignación a la quincena visible arrastrando la tarjeta al panel de planificación o pulsando «Agregar a planificación actual».
 - Botón «Agregar a planificación actual» deshabilitado cuando el gasto fijo ya está en la quincena visible.
@@ -117,7 +118,7 @@ Valores temporales del scaffold que no son decisiones de negocio:
 
 ### Android Flutter
 
-- Proyecto `mobile/` con réplicas SQLite de periodos, movimientos, gastos fijos, deudas y categorías. La base local sube a la versión 2 para añadir `category_id` y la tabla `categories`.
+- Proyecto `mobile/` con réplicas SQLite de periodos, movimientos, gastos fijos, deudas y categorías. La base local sube a la versión 3 para añadir `due_day` en `fixed_expenses`.
 - `outbox_queue(op_id, entity, op_type, payload, client_ts, status, last_error)` y `sync_state`.
 - Alta de gasto y outbox en una sola transacción; UUID/opId estables, importes decimales como strings y cálculo offline con `Decimal`.
 - Sync al abrir y manual: push primero, ACK/retry idempotente, pull paginado y cursor transaccional, heartbeat cada 30 segundos en foreground.
@@ -280,6 +281,7 @@ Notas de implementación: el alta pide solo `startDate` y calcula `endDate = sta
 ### Hito 3 — Gastos fijos — asignación manual completada el 2026-11-27
 
 - [x] Implementar `FixedExpense` con descripción, importe y moneda.
+- [x] Día de vencimiento opcional, de 1 a 31, informativo. En meses cortos se muestra el último día del mes; el día guardado no cambia y no se generan gastos ni periodos.
 - [x] Exponer listado, alta, edición y eliminación de gastos fijos.
 - [x] Mostrar los gastos fijos en un panel lateral.
 - [x] Asignar un gasto fijo a la quincena visible arrastrándolo o con el botón «Agregar a planificación actual»; se crea un movimiento de gasto enlazado.

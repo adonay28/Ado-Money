@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import type { FixedExpenseResponse } from "../api";
 import { toAmountInput } from "../format";
+import { formatDueDay } from "./dueDay";
 import { RepeatIcon } from "../ui/icons";
 import Modal, { ModalActions } from "../ui/Modal";
 import { MoneyPreview, RateField } from "../ui/MoneyFields";
@@ -30,7 +31,11 @@ export default function ApplyFixedExpenseDialog({
   return (
     <Modal
       title={`Asignar «${fixedExpense.description}»`}
-      description={`Está en ${fixedExpense.currency}: indica la tasa de esta quincena.`}
+      description={
+        formatDueDay(fixedExpense.dueDay)
+          ? `Está en ${fixedExpense.currency}: indica la tasa de esta quincena. ${formatDueDay(fixedExpense.dueDay)}.`
+          : `Está en ${fixedExpense.currency}: indica la tasa de esta quincena.`
+      }
       icon={<RepeatIcon />}
       tone="expense"
       size="small"

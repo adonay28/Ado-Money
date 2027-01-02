@@ -9,5 +9,6 @@ public record FixedExpenseResponse(
         String description,
         BigDecimal originalAmount,
         MovementCurrency currency,
-        String categoryId) {
+        String categoryId,
+        Integer dueDay) {
 }

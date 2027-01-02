@@ -67,7 +67,8 @@ class FixedExpenseControllerTest {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.description").value("Arriendo"))
                 .andExpect(jsonPath("$.originalAmount").value(1500000))
-                .andExpect(jsonPath("$.currency").value("COP"));
+                .andExpect(jsonPath("$.currency").value("COP"))
+                .andExpect(jsonPath("$.dueDay").value(nullValue()));
 
         mockMvc.perform(post("/api/fixed-expenses")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -97,6 +98,97 @@ class FixedExpenseControllerTest {
                         .content(objectMapper.writeValueAsString(payload("   ", "10", "COP"))))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.details[*]", hasItem(containsString("descripción"))));
+    }
+
+    @Test
+    void createsFixedExpenseWithDueDay() throws Exception {
+        Map<String, Object> body = payload("Arriendo", "1500000", "COP");
+        body.put("dueDay", 31);
+
+        mockMvc.perform(post("/api/fixed-expenses")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(body)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.dueDay").value(31))
+                .andExpect(jsonPath("$.originalAmount").value(1500000))
+                .andExpect(jsonPath("$.currency").value("COP"));
+    }
+
+    @Test
+    void acceptsEmptyDueDay() throws Exception {
+        Map<String, Object> body = payload("Internet", "30", "USD");
+        body.put("dueDay", null);
+
+        mockMvc.perform(post("/api/fixed-expenses")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(body)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.dueDay").value(nullValue()));
+    }
+
+    @Test
+    void updatesAndClearsDueDayWithoutChangingAmount() throws Exception {
+        Map<String, Object> created = payload("Arriendo", "1500000", "COP");
+        created.put("dueDay", 5);
+        String response = mockMvc.perform(post("/api/fixed-expenses")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(created)))
+                .andExpect(status().isCreated())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        String id = objectMapper.readTree(response).get("id").asText();
+
+        Map<String, Object> updated = payload("Arriendo", "1500000", "COP");
+        updated.put("dueDay", 31);
+        mockMvc.perform(put("/api/fixed-expenses/" + id)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(updated)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.dueDay").value(31))
+                .andExpect(jsonPath("$.originalAmount").value(1500000))
+                .andExpect(jsonPath("$.currency").value("COP"));
+
+        Map<String, Object> cleared = payload("Arriendo", "1500000", "COP");
+        cleared.put("dueDay", null);
+        mockMvc.perform(put("/api/fixed-expenses/" + id)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(cleared)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.dueDay").value(nullValue()))
+                .andExpect(jsonPath("$.originalAmount").value(1500000));
+    }
+
+    @Test
+    void rejectsDueDayOutsideRange() throws Exception {
+        for (Object invalid : new Object[] {0, 32, -1}) {
+            Map<String, Object> body = payload("Arriendo", "10", "COP");
+            body.put("dueDay", invalid);
+            mockMvc.perform(post("/api/fixed-expenses")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(body)))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.details[*]", hasItem(containsString("vencimiento"))));
+        }
+    }
+
+    @Test
+    void rejectsNonIntegerDueDay() throws Exception {
+        mockMvc.perform(post("/api/fixed-expenses")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"description":"Arriendo","originalAmount":"10","currency":"COP","dueDay":15.5}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.details[*]", hasItem(containsString("vencimiento"))));
+
+        mockMvc.perform(post("/api/fixed-expenses")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"description":"Arriendo","originalAmount":"10","currency":"COP","dueDay":"quince"}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.details[*]", hasItem(containsString("vencimiento"))));
     }
 
     @Test

@@ -27,6 +27,9 @@ public class FixedExpense extends SyncEntity {
     @Column(name = "category_id", length = 36, columnDefinition = "TEXT")
     private String categoryId;
 
+    @Column(name = "due_day")
+    private Integer dueDay;
+
     protected FixedExpense() {
     }
 
@@ -57,9 +60,18 @@ public class FixedExpense extends SyncEntity {
         return categoryId;
     }
 
+    public Integer getDueDay() {
+        return dueDay;
+    }
+
     /** Un valor nulo deja el registro sin categoría. */
     public void assignCategory(String categoryId) {
         this.categoryId = categoryId;
+    }
+
+    /** Un valor nulo deja el gasto fijo sin día de vencimiento. El día guardado no se ajusta al mes. */
+    public void assignDueDay(Integer dueDay) {
+        this.dueDay = dueDay;
     }
 
     public void update(String description, BigDecimal originalAmount, MovementCurrency currency) {
